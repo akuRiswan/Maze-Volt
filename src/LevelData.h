@@ -46,4 +46,7 @@ StoryChapter getStoryChapter(int chapterIndex);
 // Mengambil palet warna tema sesuai babak cerita
 ThemePalette getThemeForChapter(int chapterIndex);
 
+void saveHighScores();
+void loadHighScores();
+
 #endif
