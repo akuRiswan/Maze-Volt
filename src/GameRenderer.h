@@ -1,0 +1,47 @@
+#ifndef GAME_RENDERER_H
+#define GAME_RENDERER_H
+
+#include "GameTypes.h"
+#include <string>
+
+// Menyimpan tekstur opsional dari folder kerja / assets
+struct RendererAssets {
+    Texture2D logoTex;
+    Texture2D hudTex;
+    bool hasLogo;
+    bool hasHud;
+};
+
+// Memuat tekstur eksternal jika tersedia (fallback prosedural jika tidak ada)
+void initRendererAssets(RendererAssets& assets);
+void unloadRendererAssets(RendererAssets& assets);
+
+// Fungsi pembantu tombol UI dengan efek hover & klik
+bool drawUiButton(Rectangle rect, const char* text, Color baseColor, Color hoverColor, bool& clickedOut);
+
+// Menggambar latar belakang gradasi dinamis sesuai tema babak
+void drawDynamicBackground(const ThemePalette& theme, float timeSec);
+
+// Menggambar peta PCB, item, rintangan, dan pemain
+void drawPcbBoard(const ThemePalette& theme, const Player& player, float timeSec);
+
+// Menggambar partikel aktif
+void drawParticles(const Particle particles[], int maxCount);
+
+// Menggambar HUD selama gameplay
+void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, const ThemePalette& theme, const std::string& statusMsg);
+
+// Menggambar layar Menu Utama (mempertahankan identitas Riswan / NIM 2610819210009)
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut);
+
+// Menggambar kotak dialog cerita dengan animasi ketik (typewriter)
+void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool isEnding, const Player& player, float timeSec, bool& nextClicked);
+
+// Menggambar layar Toko Komponen (Electro Store)
+void drawStoreScreen(const Player& player, float timeSec, int& buyChoiceOut, bool& closeOut);
+
+// Menggambar overlay Pause & Game Over
+void drawPauseOverlay(bool& resumeOut, bool& menuOut);
+void drawGameOverOverlay(const Player& player, bool& retryOut, bool& menuOut);
+
+#endif
