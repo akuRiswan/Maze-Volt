@@ -219,6 +219,7 @@ int main() {
                             player.gridX = nx;
                             player.gridY = ny;
                             player.steps++;
+                            player.energy -= 1;
 
                             float px = static_cast<float>(MAP_OFFSET_X + nx * TILE_SIZE + TILE_SIZE / 2);
                             float py = static_cast<float>(MAP_OFFSET_Y + ny * TILE_SIZE + TILE_SIZE / 2);
