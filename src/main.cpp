@@ -51,9 +51,6 @@ static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX
     player.gridY = startY;
     player.visualX = static_cast<float>(startX);
     player.visualY = static_cast<float>(startY);
-    player.jumpOffsetY = 0.0f;
-    player.jumpVelY = 0.0f;
-    player.isJumping = false;
     player.gateUnlocked = false;
     player.hitFlashTimer = 0.0f;
 
@@ -83,17 +80,6 @@ static void updatePlayerPhysics(Player& player, const GameConfig& cfg, float dt)
     player.visualX += (static_cast<float>(player.gridX) - player.visualX) * lerpSpeed;
     player.visualY += (static_cast<float>(player.gridY) - player.visualY) * lerpSpeed;
 
-    // Fisika lompatan visual (gravitasi)
-    if (player.isJumping) {
-        player.jumpOffsetY += player.jumpVelY * dt;
-        player.jumpVelY += cfg.jumpGravity * dt;
-        if (player.jumpOffsetY >= 0.0f) {
-            player.jumpOffsetY = 0.0f;
-            player.jumpVelY = 0.0f;
-            player.isJumping = false;
-        }
-    }
-
     if (player.hitFlashTimer > 0.0f) {
         player.hitFlashTimer -= dt;
     }
@@ -116,8 +102,6 @@ int main() {
     // ========================================================================
     GameConfig config = {
         0.13f,  // moveCooldown
-        950.0f, // jumpGravity
-        -260.0f,// jumpVelocity
         80,     // startEnergy (mV)
         20,     // capacitorGain
         8       // resistorDamage
@@ -172,19 +156,6 @@ int main() {
             updatePlayerPhysics(player, config, dt);
             moveTimer -= dt;
 
-            // Lompat visual dengan tombol Spasi
-            if (IsKeyPressed(KEY_SPACE) && !player.isJumping) {
-                player.isJumping = true;
-                player.jumpVelY = config.jumpVelocity;
-                playSfxJump(audio);
-            }
-
-            // Buka Store dengan tombol B
-            if (IsKeyPressed(KEY_B)) {
-                playSfxMenu(audio);
-                state = GameState::STORE;
-            }
-
             // Pause dengan tombol P atau Escape
             if (IsKeyPressed(KEY_P)) {
                 playSfxMenu(audio);
@@ -214,7 +185,7 @@ int main() {
                         if (target == '#') {
                             statusMessage = "Terhalang dinding PCB!";
                         } else if (target == 'G' && !player.gateUnlocked) {
-                            statusMessage = "Gerbang [G] terkunci! Cari Terminal [T] atau beli kunci di Store [S/B].";
+                            statusMessage = "Gerbang [G] terkunci! Cari Terminal [T] atau beli kunci di Store [S].";
                             playSfxHit(audio);
                         } else {
                             player.gridX = nx;
@@ -224,6 +195,7 @@ int main() {
                             float px = static_cast<float>(MAP_OFFSET_X + nx * TILE_SIZE + TILE_SIZE / 2);
                             float py = static_cast<float>(MAP_OFFSET_Y + ny * TILE_SIZE + TILE_SIZE / 2);
 
+                            // peroleh score, energi, dan efek partikel berdasarkan item yang diambil
                             if (target == '$') {
                                 player.coins++;
                                 player.score += 50;
