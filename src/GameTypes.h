@@ -44,8 +44,6 @@ enum class GameState {
 // ============================================================================
 struct GameConfig {
     float moveCooldown;     // Jeda antar langkah grid (detik)
-    float jumpGravity;      // Gravitasi untuk efek loncatan visual elektron
-    float jumpVelocity;     // Kecepatan awal loncatan visual
     int startEnergy;        // Energi awal pemain (mV)
     int capacitorGain;      // Tambahan energi dari Kapasitor [C]
     int resistorDamage;     // Pengurangan energi dari Resistor [R]
