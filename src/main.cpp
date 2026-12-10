@@ -107,7 +107,8 @@ int main() {
         8       // resistorDamage
     };
 
-    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "PCB Circuit Runner - Muhammad Riswansyah (NIM 2610819210009)");
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);  // izinkan resize
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Maze-Volt");
     SetTargetFPS(60);
 
     AudioSystem audio;
@@ -122,6 +123,8 @@ int main() {
     Player player = {};
     player.activeSkinIndex = 0;
     player.skinName = skinNames[0];
+    // ← TAMBAH: virtual canvas untuk scaling
+    RenderTexture2D virtualCanvas = LoadRenderTexture(SCREEN_WIDTH, SCREEN_HEIGHT);
 
     Particle particles[MAX_PARTICLES] = {};
     GameState state = GameState::MENU;
@@ -133,7 +136,9 @@ int main() {
     int storyVisibleChars = 0;
     std::string statusMessage = "";
 
-    while (!WindowShouldClose()) {
+    bool exitGame = false; // Tambahan: variabel untuk keluar game dengan aman
+
+    while (!WindowShouldClose() && !exitGame) {
         float dt = GetFrameTime();
         float timeSec = static_cast<float>(GetTime());
         updateAudioSystem(audio);
@@ -141,6 +146,25 @@ int main() {
 
         int activeChapter = isRandomMode ? 1 : getChapterForLevel(currentLevel);
         ThemePalette theme = getThemeForChapter(activeChapter);
+
+        // ====================================================================
+        // HITUNG SCALE & SINKRONISASI MOUSE (Harus di atas sebelum render)
+        // ====================================================================
+        float winW = (float)GetScreenWidth();
+        float winH = (float)GetScreenHeight();
+        float scaleX = winW / SCREEN_WIDTH;
+        float scaleY = winH / SCREEN_HEIGHT;
+        float scale = (scaleX < scaleY) ? scaleX : scaleY;
+        float offsetX = (winW - SCREEN_WIDTH * scale) / 2.0f;
+        float offsetY = (winH - SCREEN_HEIGHT * scale) / 2.0f;
+
+        // KUNCI PERBAIKAN: Sinkronisasi Mouse agar klik akurat
+        SetMouseScale(1.0f / scale, 1.0f / scale);
+        SetMouseOffset(-(int)offsetX, -(int)offsetY);
+
+        if (IsKeyPressed(KEY_F11)) {
+                    ToggleFullscreen();
+                }
 
         // ====================================================================
         // LOGIKA UPDATE BERDASARKAN GAMESTATE
@@ -269,7 +293,9 @@ int main() {
         // ====================================================================
         // RENDERING LAYAR
         // ====================================================================
-        BeginDrawing();
+
+        // === RENDER KE VIRTUAL CANVAS ===
+        BeginTextureMode(virtualCanvas);
         drawDynamicBackground(theme, timeSec);
 
         if (state == GameState::MENU) {
@@ -307,8 +333,7 @@ int main() {
                 statusMessage = "Mode Labirin Acak dimulai!";
                 state = GameState::PLAYING;
             } else if (action == 3) {
-                EndDrawing();
-                break;
+                exitGame = true;
             }
         } else if (state == GameState::STORY_INTRO || state == GameState::CHAPTER_TRANSITION || state == GameState::ENDING) {
             bool nextClicked = false;
@@ -378,10 +403,20 @@ int main() {
                 }
             }
         }
+        EndTextureMode();
 
+        BeginDrawing();
+            ClearBackground(BLACK);
+            DrawTexturePro(
+                virtualCanvas.texture,
+                { 0, 0, (float)SCREEN_WIDTH, -(float)SCREEN_HEIGHT },  // source (flip Y)
+                { offsetX, offsetY, SCREEN_WIDTH * scale, SCREEN_HEIGHT * scale },  // dest
+                { 0, 0 }, 0.0f, WHITE
+            );
         EndDrawing();
     }
 
+    UnloadRenderTexture(virtualCanvas);
     unloadRendererAssets(assets);
     unloadAudioSystem(audio);
     CloseWindow();
