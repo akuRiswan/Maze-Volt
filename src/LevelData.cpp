@@ -1,13 +1,14 @@
 #include "LevelData.h"
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 
 // ============================================================================
 // [MATERI: Array (1 Dimensi)]
 // Inisialisasi array 1D untuk High Score, nama skin, harga item Store,
 // dan status penyelesaian setiap level.
 // ============================================================================
-int highScores[JUMLAH_HIGHSCORE] = { 1200, 950, 700, 450, 200 };
+int highScores[JUMLAH_HIGHSCORE] = { 0, 0, 0, 0, 0 };
 std::string skinNames[JUMLAH_SKIN] = {
     "Elektron Biru (Standar)",
     "Plasma Emas (Overclock)",
@@ -247,6 +248,7 @@ void sortAndInsertHighScore(int newScore) {
             }
         }
     }
+    saveHighScores();
 }
 
 int getChapterForLevel(int levelIndex) {
@@ -327,4 +329,24 @@ ThemePalette getThemeForChapter(int chapterIndex) {
     if (chapterIndex < 0) chapterIndex = 0;
     if (chapterIndex >= JUMLAH_CHAPTER) chapterIndex = JUMLAH_CHAPTER - 1;
     return themes[chapterIndex];
+}
+
+// Simpan high score ke file
+void saveHighScores() {
+    std::ofstream out("highscore.txt");
+    if (!out.is_open()) return;  // gagal buka = skip (jangan crash)
+    for (int i = 0; i < JUMLAH_HIGHSCORE; i++) {
+        out << highScores[i] << "\n";  // tulis 1 skor per baris
+    }
+    out.close();
+}
+
+// Load high score dari file
+void loadHighScores() {
+    std::ifstream in("highscore.txt");
+    if (!in.is_open()) return;  // file belum ada = pakai default
+    for (int i = 0; i < JUMLAH_HIGHSCORE; i++) {
+        if (!(in >> highScores[i])) break;  // baca per baris
+    }
+    in.close();
 }

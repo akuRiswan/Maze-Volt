@@ -133,6 +133,7 @@ int main() {
     initRendererAssets(assets);
 
     computeChapterStats();
+    loadHighScores();
 
     Player player = {};
     player.activeSkinIndex = 0;
