@@ -57,5 +57,3 @@ Jalankan `build.bat` atau gunakan perintah berikut di terminal:
 ```bat
 "C:\Program Files\CodeBlocks\MinGW\bin\g++.exe" -std=c++17 -O2 -Wall -Wextra -static -mwindows -static-libgcc -static-libstdc++ -Iinclude src\main.cpp src\AudioSystem.cpp src\LevelData.cpp src\GameRenderer.cpp src\raylib_compat.cpp -Llib -lraylib -lopengl32 -lgdi32 -lwinmm -o PCB_Circuit_Runner_Raylib.exe
 ```
-
-> > > > > > > e91c3dd (init project import)
