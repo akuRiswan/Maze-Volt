@@ -73,7 +73,9 @@ void initRendererAssets(RendererAssets& assets) {
             ImageDrawCircle(&img, 32, 32, 9, ORANGE);
             ImageDrawCircle(&img, 32, 32, 4, YELLOW);
         }
-        ExportImage(img, path);
+        if (!FileExists(path)) {
+            ExportImage(img, path);
+        }
         UnloadImage(img);
         assets.skinTex[i] = LoadTexture(path);
         assets.hasSkinTex[i] = (assets.skinTex[i].id != 0);
@@ -211,7 +213,7 @@ void drawPcbBoard(const ThemePalette& theme, const Player& player, const Rendere
     float drawX = static_cast<float>(MAP_OFFSET_X) + player.visualX * TILE_SIZE + TILE_SIZE / 2.0f;
     float drawY = static_cast<float>(MAP_OFFSET_Y) + player.visualY * TILE_SIZE + TILE_SIZE / 2.0f + player.jumpOffsetY;
 
-    Color skinColors[JUMLAH_SKIN] = { SKYBLUE, GOLD, VIOLET };
+    Color skinColors[JUMLAH_SKIN] = { SKYBLUE, GOLD, MAGENTA, VIOLET, RED };
     Color pColor = skinColors[player.activeSkinIndex % JUMLAH_SKIN];
     if (player.hitFlashTimer > 0.0f) pColor = RED;
 
@@ -272,18 +274,19 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
 
     // Bar Energi (mV)
     DrawText(TextFormat("Tegangan: %d mV", player.energy), energyX, 26, 20, WHITE);
-    float energyRatio = static_cast<float>(player.energy) / 120.0f;
+    float maxE = (player.maxEnergy > 0) ? static_cast<float>(player.maxEnergy) : 120.0f;
+    float energyRatio = static_cast<float>(player.energy) / maxE;
     if (energyRatio > 1.0f) energyRatio = 1.0f;
     if (energyRatio < 0.0f) energyRatio = 0.0f;
     DrawRectangle(energyX, 54, 190, 18, DARKGRAY);
-    Color barCol = (player.energy > 40) ? LIME : (player.energy > 20 ? YELLOW : RED);
+    Color barCol = (energyRatio > 0.4f) ? LIME : (energyRatio > 0.2f ? YELLOW : RED);
     DrawRectangle(energyX, 54, static_cast<int>(190 * energyRatio), 18, barCol);
     DrawRectangleLines(energyX, 54, 190, 18, WHITE);
 
     int rightX = energyX + 215;
     DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), rightX, 26, 20, GOLD);
     DrawText(TextFormat("Gerbang [G]: %s", player.gateUnlocked ? "TERBUKA" : "TERKUNCI"), rightX, 54, 18, player.gateUnlocked ? LIME : RED);
-    DrawText("WASD/Panah: Gerak | Spasi: Lompat | B: Store | P: Pause", 40, 86, 15, GRAY);
+    DrawText("WASD/Panah: Gerak | [1][2][3]: Item | P/ESC: Pause", 40, 86, 15, GRAY);
     DrawText(TextFormat("Buff [1]Bat:%d [2]Shd:%d [3]Mag:%d%s%s",
         player.stockBattery, player.stockShield, player.stockMagnet,
         player.hasOneHitShield ? " [SHIELD ON]" : "",

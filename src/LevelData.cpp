@@ -393,7 +393,7 @@ StoryChapter getStoryChapter(int chapterIndex) {
         {
             1,
             "BABAK 1: KORSLETING GERBANG DAYA",
-            "Sektor Power Supply - Level 1 & 2",
+            "Sektor Power Supply - Level 1 - 3",
             "Sistem kontrol PCB mengalami lonjakan tegangan!\n"
             "Sebagai paket elektron, kumpulkan Koin [$] dan Kapasitor [C],\n"
             "hindari Resistor [R], dan aktifkan Terminal [T] untuk membuka Gerbang [G].",
@@ -402,7 +402,7 @@ StoryChapter getStoryChapter(int chapterIndex) {
         {
             2,
             "BABAK 2: LABIRIN BUS DATA",
-            "Sektor Jalur Data - Level 3 & 4",
+            "Sektor Jalur Data - Level 4 - 7",
             "Arus data semakin padat dan hambatan resistor meningkat.\n"
             "Gunakan Electro Store [S] untuk membeli Shield atau Kunci Gerbang\n"
             "agar kamu bisa menembus jalur menuju inti prosesor!",
@@ -411,7 +411,7 @@ StoryChapter getStoryChapter(int chapterIndex) {
         {
             3,
             "BABAK 3: INTI IC PROCESSOR",
-            "Sektor Final Core - Level 5",
+            "Sektor Final Core - Level 8 - 10",
             "Ini adalah sektor terakhir! Stabilkan inti IC Processor [X]\n"
             "sebelum tegangan turun ke 0 mV. Seluruh sistem bergantung padamu!",
             5

@@ -394,7 +394,7 @@ int main() {
                 int sx = 1, sy = 1;
                 loadCampaignLevel(currentLevel, sx, sy);
                 initPlayerForLevel(player, config, sx, sy, true);
-                player.maxEnergy = getLevelConfig(0).maxEnergy + (player.tierBattery * 25);
+                player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
                 player.energy = player.maxEnergy;
                 storyTypeTimer = 0.0f;
                 storyVisibleChars = 0;
@@ -406,7 +406,7 @@ int main() {
                 int sx = 1, sy = 1;
                 generateRandomMaze(sx, sy);
                 initPlayerForLevel(player, config, sx, sy, true);
-                player.maxEnergy = getLevelConfig(0).maxEnergy + (player.tierBattery * 25);
+                player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
                 player.energy = player.maxEnergy;
                 statusMessage = "Mode Labirin Acak dimulai!";
                 state = GameState::PLAYING;
@@ -566,7 +566,7 @@ int main() {
                     if (isRandomMode) generateRandomMaze(sx, sy);
                     else loadCampaignLevel(currentLevel, sx, sy);
                     initPlayerForLevel(player, config, sx, sy, true);
-                player.maxEnergy = getLevelConfig(0).maxEnergy + (player.tierBattery * 25);
+                player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
                 player.energy = player.maxEnergy;
                     state = GameState::PLAYING;
                 } else if (toMenu) {

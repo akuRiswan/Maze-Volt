@@ -6,29 +6,29 @@
 
 ## Sinopsis Cerita
 
-Sistem kontrol utama pada papan PCB mengalami korsleting beruntun di 5 sektor sirkuit. Pemain berperan sebagai paket elektron (`@`) yang harus menstabilkan tegangan sistem melalui 3 babak cerita:
+Sistem kontrol utama pada papan PCB mengalami korsleting beruntun di 10 sektor sirkuit. Pemain berperan sebagai paket elektron (`@`) yang harus menstabilkan tegangan sistem melalui 3 babak cerita:
 
-1. **Babak 1: Korsleting Gerbang Daya** (Level 1 & 2)
-2. **Babak 2: Labirin Bus Data** (Level 3 & 4)
-3. **Babak 3: Inti IC Processor** (Level 5)
+1. **Babak 1: Korsleting Gerbang Daya** (Level 1-3)
+2. **Babak 2: Labirin Bus Data** (Level 4-7)
+3. **Babak 3: Inti IC Processor** (Level 8-10)
 
 ## Fitur Utama
 
-- **5 Level Campaign + Mode Labirin Acak (DFS Rekursif)**
+- **10 Level Campaign + Mode Labirin Acak (DFS Rekursif)**
 - **Alur Cerita 3 Babak** dengan kotak dialog animasi _typewriter_ dan layar _ending_
 - **Palet Warna Dinamis** yang berubah mengikuti tema setiap babak
 - **Visual Prosedural Raylib & Dukungan Tekstur** (`logo.jpg` / `hud.jpg` opsional)
 - **Animasi Halus Berbasis `GetFrameTime()`**: gerak interpolasi, lompat, partikel item/tabrakan, dan tombol hover/klik
 - **Sistem Audio Otomatis**: membangkitkan file `.wav` (`jump.wav`, `coin.wav`, `hit.wav`, `menu.wav`, `levelup.wav`, `bgm.wav`) secara otomatis di `assets/audio/` jika belum tersedia
-- **Electro Component Store** (`S` / `B`) & **Terminal Linear Search** (`T`) untuk membuka Gerbang (`G`)
+- **Electro Component Store** (tile `S` saat bermain, atau tombol `S` di menu) & **Terminal Linear Search** (`T`) untuk membuka Gerbang (`G`)
 - **Top 5 High Scores** dengan pengurutan _Bubble Sort_
 
 ## Kontrol Permainan
 
 - `W / A / S / D` atau `Panah`: Menggerakkan elektron di papan PCB
-- `Spasi`: Lompat visual
-- `B`: Membuka Electro Component Store
-- `P`: Pause / Jeda permainan
+- `1`, `2`, `3`: Mengaktifkan item consumable (Battery Recharge, Overclock Shield, Volt Magnet)
+- `S` (di menu): Membuka Electro Component Store
+- `P` / `ESC`: Pause / Lanjut permainan (atau tutup Store)
 - `Enter` / Klik Tombol: Navigasi menu & lanjutkan dialog cerita
 
 ## Struktur Folder
