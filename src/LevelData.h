@@ -37,8 +37,22 @@ bool linearSearchTerminal(int targetKey);
 // Mengurutkan dan memasukkan skor baru ke array highScores[5] (Bubble Sort)
 void sortAndInsertHighScore(int newScore);
 
-// Menentukan babak cerita (0..2) berdasarkan level saat ini (0..4)
+// Menentukan babak cerita (0..2) berdasarkan level saat ini (0..9)
 int getChapterForLevel(int levelIndex);
+
+// Mengambil konfigurasi skala kesulitan dan hadiah koin untuk level (0..9)
+LevelConfig getLevelConfig(int levelIndex);
+
+// Mengisi katalog Store beserta harga tier upgrade & Mystery Circuit Box
+void getStoreCatalog(const Player& player, StoreItem outItems[], int& outCount);
+
+// [MATERI: Searching (Linear Search)]
+// Mencari item di Store berdasarkan kata kunci nama secara berurutan.
+void linearSearchStore(const StoreItem items[], int count, const std::string& query, StoreItem outFiltered[], int& outFilteredCount);
+
+// [MATERI: Sorting (Bubble Sort)]
+// Mengurutkan item di Store berdasarkan Harga Termurah, Termahal, atau Nama A-Z.
+void sortStoreItems(StoreItem items[], int count, StoreSortMode mode);
 
 // Mengambil data cerita untuk babak tertentu
 StoryChapter getStoryChapter(int chapterIndex);
@@ -48,5 +62,7 @@ ThemePalette getThemeForChapter(int chapterIndex);
 
 void saveHighScores();
 void loadHighScores();
+void savePlayerData(const Player& player);
+void loadPlayerData(Player& player);
 
 #endif

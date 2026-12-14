@@ -11,7 +11,7 @@
 // ============================================================================
 const int SCREEN_WIDTH = 1100;
 const int SCREEN_HEIGHT = 720;
-const int JUMLAH_LEVEL = 5;
+const int JUMLAH_LEVEL = 10;
 const int BARIS = 13;
 const int KOLOM = 25;
 const int TILE_SIZE = 36;
@@ -19,8 +19,9 @@ const int MAP_OFFSET_X = 100;
 const int MAP_OFFSET_Y = 140;
 const int MAX_PARTICLES = 120;
 const int JUMLAH_HIGHSCORE = 5;
-const int JUMLAH_SKIN = 3;
+const int JUMLAH_SKIN = 5;
 const int JUMLAH_CHAPTER = 3;
+const int JUMLAH_STORE_ITEM = 14;
 
 // ============================================================================
 // [MATERI: Tipe Data (Primitif & Bentukan)]
@@ -68,6 +69,7 @@ struct Player {
     bool isJumping;
 
     int energy;
+    int maxEnergy;
     int coins;
     int score;
     int steps;
@@ -80,6 +82,54 @@ struct Player {
     float hitFlashTimer;
     float animTimer;
     double totalPlayTime;
+
+    // [MATERI: Tipe Data & Ekonomi Game (Consumable Buffs)]
+    int stockBattery;       // Stok Battery Recharge (+35 mV)
+    int stockShield;        // Stok Overclock Shield (kebal 1x tabrakan)
+    int stockMagnet;        // Stok Volt Magnet (tarik koin otomatis 8 detik)
+    bool hasOneHitShield;   // Status aktif Overclock Shield (1x tabrakan)
+    float magnetTimer;      // Sisa waktu aktif Volt Magnet
+    int mysteryBoxBuyCount; // Penghitung pembelian Mystery Box untuk harga dinamis
+
+    // [MATERI: Tipe Data & Ekonomi Game (Tier Upgrade Permanen)]
+    int tierBattery;        // Tier 0..5: +25 mV kapasitas baterai awal tiap level
+    int tierMotor;          // Tier 0..5: efisiensi gerak (mengurangi cooldown gerak)
+    int tierCoinBonus;      // Tier 0..5: +1 bonus koin tiap selesai level
+    bool ownedSkins[JUMLAH_SKIN]; // Status kepemilikan skin
+};
+
+// ============================================================================
+// [MATERI: Tipe Data (Primitif & Bentukan)]
+// 'struct LevelConfig' menyimpan skala kesulitan dan hadiah tiap level (1-10).
+// ============================================================================
+struct LevelConfig {
+    int levelNumber;
+    const char* difficultyLabel; // "EASY", "MEDIUM", "HARD"
+    int maxEnergy;               // Energi awal level (mV)
+    float moveCooldown;          // Kecepatan gerak (makin kecil makin cepat)
+    int resistorDamage;          // Damage rintangan [R]
+    int targetScore;             // Target skor referensi level
+    int coinReward;              // Hadiah koin saat menyelesaikan level
+};
+
+// ============================================================================
+// [MATERI: Tipe Data (Searching & Sorting)]
+// 'struct StoreItem' merepresentasikan item di Electro Store agar mudah
+// dicari dengan Linear Search dan diurutkan dengan Bubble/Selection Sort.
+// ============================================================================
+enum class StoreSortMode {
+    DEFAULT = 0,
+    PRICE_ASC,
+    PRICE_DESC,
+    NAME_AZ
+};
+
+struct StoreItem {
+    int id;
+    std::string name;
+    std::string description;
+    int price;
+    bool isConsumable;
 };
 
 // ============================================================================

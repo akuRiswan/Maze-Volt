@@ -2,6 +2,7 @@
 #include "LevelData.h"
 #include <cmath>
 #include <cstdio>
+#include <direct.h>
 
 void initRendererAssets(RendererAssets& assets) {
     assets.hasLogo = false;
@@ -19,11 +20,72 @@ void initRendererAssets(RendererAssets& assets) {
         assets.hudTex = LoadTexture("hud.jpg");
         assets.hasHud = (assets.hudTex.id != 0);
     }
+
+    // Buat folder assets/skins jika belum ada dan generate 5 sprite skin berbeda
+    _mkdir("assets");
+    _mkdir("assets/skins");
+
+    for (int i = 0; i < JUMLAH_SKIN; i++) {
+        const char* path = TextFormat("assets/skins/skin_%d.png", i);
+        Image img = GenImageColor(64, 64, BLANK);
+        if (i == 0) {
+            // IC-26 Classic: Chip IC persegi gelap dengan kaki pin perak & inti biru
+            for (int p = 14; p <= 46; p += 10) {
+                ImageDrawRectangle(&img, 4, p, 10, 5, LIGHTGRAY);
+                ImageDrawRectangle(&img, 50, p, 10, 5, LIGHTGRAY);
+            }
+            ImageDrawRectangle(&img, 14, 10, 36, 44, Color{ 28, 34, 44, 255 });
+            ImageDrawRectangleLines(&img, 14, 10, 36, 44, SKYBLUE);
+            ImageDrawCircle(&img, 32, 32, 10, SKYBLUE);
+            ImageDrawCircle(&img, 32, 32, 4, WHITE);
+        } else if (i == 1) {
+            // Gold SMD-99: Komponen SMD emas segi delapan dengan kilau putih
+            ImageDrawRectangle(&img, 14, 10, 36, 44, GOLD);
+            ImageDrawRectangle(&img, 10, 14, 44, 36, GOLD);
+            ImageDrawRectangle(&img, 18, 18, 28, 28, ORANGE);
+            ImageDrawRectangle(&img, 24, 24, 16, 16, YELLOW);
+            ImageDrawCircle(&img, 20, 20, 4, WHITE);
+        } else if (i == 2) {
+            // Neon Cyber Core: Cincin reaktor ganda cyan-magenta dengan garis silang
+            ImageDrawCircle(&img, 32, 32, 28, Color{ 0, 240, 255, 255 });
+            ImageDrawCircle(&img, 32, 32, 22, Color{ 16, 20, 34, 255 });
+            ImageDrawCircle(&img, 32, 32, 16, MAGENTA);
+            ImageDrawCircle(&img, 32, 32, 10, Color{ 16, 20, 34, 255 });
+            ImageDrawLine(&img, 8, 32, 56, 32, SKYBLUE);
+            ImageDrawLine(&img, 32, 8, 32, 56, SKYBLUE);
+            ImageDrawCircle(&img, 32, 32, 5, WHITE);
+        } else if (i == 3) {
+            // Quantum Plasma: Inti kristal berlian ungu-biru dengan 4 partikel orbit
+            Vector2 top = { 32, 8 }, right = { 56, 32 }, bot = { 32, 56 }, left = { 8, 32 };
+            ImageDrawTriangle(&img, top, left, right, VIOLET);
+            ImageDrawTriangle(&img, bot, right, left, PURPLE);
+            ImageDrawCircle(&img, 32, 32, 8, SKYBLUE);
+            ImageDrawCircle(&img, 12, 12, 4, WHITE);
+            ImageDrawCircle(&img, 52, 12, 4, WHITE);
+            ImageDrawCircle(&img, 12, 52, 4, WHITE);
+            ImageDrawCircle(&img, 52, 52, 4, WHITE);
+        } else {
+            // Crimson Overclock: Inti turbin merah menyala dengan bilah kipas
+            ImageDrawCircle(&img, 32, 32, 28, MAROON);
+            ImageDrawCircle(&img, 32, 32, 23, Color{ 30, 10, 14, 255 });
+            ImageDrawRectangle(&img, 28, 8, 8, 48, RED);
+            ImageDrawRectangle(&img, 8, 28, 48, 8, RED);
+            ImageDrawCircle(&img, 32, 32, 9, ORANGE);
+            ImageDrawCircle(&img, 32, 32, 4, YELLOW);
+        }
+        ExportImage(img, path);
+        UnloadImage(img);
+        assets.skinTex[i] = LoadTexture(path);
+        assets.hasSkinTex[i] = (assets.skinTex[i].id != 0);
+    }
 }
 
 void unloadRendererAssets(RendererAssets& assets) {
     if (assets.hasLogo) UnloadTexture(assets.logoTex);
     if (assets.hasHud) UnloadTexture(assets.hudTex);
+    for (int i = 0; i < JUMLAH_SKIN; i++) {
+        if (assets.hasSkinTex[i]) UnloadTexture(assets.skinTex[i]);
+    }
 }
 
 bool drawUiButton(Rectangle rect, const char* text, Color baseColor, Color hoverColor, bool& clickedOut) {
@@ -52,6 +114,10 @@ bool drawUiButton(Rectangle rect, const char* text, Color baseColor, Color hover
 
     int fontSize = 20;
     int textW = MeasureText(text, fontSize);
+    while (textW > static_cast<int>(drawRect.width) - 18 && fontSize > 12) {
+        fontSize--;
+        textW = MeasureText(text, fontSize);
+    }
     DrawText(text,
         static_cast<int>(drawRect.x + (drawRect.width - textW) / 2),
         static_cast<int>(drawRect.y + (drawRect.height - fontSize) / 2),
@@ -72,7 +138,7 @@ void drawDynamicBackground(const ThemePalette& theme, float timeSec) {
     }
 }
 
-void drawPcbBoard(const ThemePalette& theme, const Player& player, float timeSec) {
+void drawPcbBoard(const ThemePalette& theme, const Player& player, const RendererAssets& assets, float timeSec) {
     // Bingkai papan PCB
     Rectangle boardRect = {
         static_cast<float>(MAP_OFFSET_X - 10),
@@ -151,11 +217,29 @@ void drawPcbBoard(const ThemePalette& theme, const Player& player, float timeSec
 
     float pulse = 13.0f + std::sin(player.animTimer * 8.0f) * 1.5f;
     if (player.godMode) {
-        DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), pulse + 5.0f, LIME);
+        DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), pulse + 6.0f, LIME);
     }
-    DrawCircle(static_cast<int>(drawX), static_cast<int>(drawY), pulse, pColor);
-    DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), pulse, WHITE);
-    DrawText("@", static_cast<int>(drawX - 6), static_cast<int>(drawY - 8), 16, BLACK);
+    if (player.hasOneHitShield) {
+        DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), pulse + 4.0f, SKYBLUE);
+    }
+
+    int sIdx = player.activeSkinIndex % JUMLAH_SKIN;
+    Color auraCols[JUMLAH_SKIN] = { SKYBLUE, GOLD, MAGENTA, VIOLET, RED };
+    float glowRadius = 17.0f + std::sin(static_cast<float>(GetTime()) * 6.0f) * 3.0f;
+    DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), glowRadius, Fade(auraCols[sIdx], 0.7f));
+    if (assets.hasSkinTex[sIdx]) {
+        Texture2D tex = assets.skinTex[sIdx];
+        float size = 30.0f + std::sin(player.animTimer * 8.0f) * 2.0f;
+        float rot = (sIdx == 2 || sIdx == 4) ? std::sin(static_cast<float>(GetTime()) * 3.0f) * 15.0f : 0.0f;
+        Color tint = (player.hitFlashTimer > 0.0f) ? RED : WHITE;
+        DrawTexturePro(tex,
+            { 0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height) },
+            { drawX, drawY, size, size },
+            { size * 0.5f, size * 0.5f }, rot, tint);
+    } else {
+        DrawCircle(static_cast<int>(drawX), static_cast<int>(drawY), pulse, pColor);
+        DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), pulse, WHITE);
+    }
 }
 
 void drawParticles(const Particle particles[], int maxCount) {
@@ -175,30 +259,43 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     DrawRectangleRounded({ 20, 15, SCREEN_WIDTH - 40.0f, 105 }, 0.15f, 8, Fade(BLACK, 0.65f));
     DrawRectangleRoundedLines({ 20, 15, SCREEN_WIDTH - 40.0f, 105 }, 0.15f, 8, theme.accentColor);
 
-    const char* modeLabel = isRandomMode ? "MODE: LABIRIN ACAK" : TextFormat("LEVEL %d / %d (BABAK %d)", currentLevel + 1, JUMLAH_LEVEL, getChapterForLevel(currentLevel) + 1);
-    DrawText(modeLabel, 40, 26, 22, theme.accentColor);
+    LevelConfig lvlCfg = getLevelConfig(currentLevel);
+    const char* modeLabel = isRandomMode
+        ? "MODE: LABIRIN ACAK"
+        : TextFormat("LEVEL %d/%d [%s] (BABAK %d)", currentLevel + 1, JUMLAH_LEVEL, lvlCfg.difficultyLabel, getChapterForLevel(currentLevel) + 1);
+    DrawText(modeLabel, 40, 26, 20, theme.accentColor);
     DrawText(TextFormat("Skin: %s", player.skinName.c_str()), 40, 54, 16, LIGHTGRAY);
 
+    int modeW = MeasureText(modeLabel, 20);
+    int energyX = 40 + modeW + 28;
+    if (energyX < 410) energyX = 410;
+
     // Bar Energi (mV)
-    DrawText(TextFormat("Tegangan: %d mV", player.energy), 360, 26, 20, WHITE);
+    DrawText(TextFormat("Tegangan: %d mV", player.energy), energyX, 26, 20, WHITE);
     float energyRatio = static_cast<float>(player.energy) / 120.0f;
     if (energyRatio > 1.0f) energyRatio = 1.0f;
     if (energyRatio < 0.0f) energyRatio = 0.0f;
-    DrawRectangle(360, 54, 200, 18, DARKGRAY);
+    DrawRectangle(energyX, 54, 190, 18, DARKGRAY);
     Color barCol = (player.energy > 40) ? LIME : (player.energy > 20 ? YELLOW : RED);
-    DrawRectangle(360, 54, static_cast<int>(200 * energyRatio), 18, barCol);
-    DrawRectangleLines(360, 54, 200, 18, WHITE);
+    DrawRectangle(energyX, 54, static_cast<int>(190 * energyRatio), 18, barCol);
+    DrawRectangleLines(energyX, 54, 190, 18, WHITE);
 
-    DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), 600, 26, 20, GOLD);
-    DrawText(TextFormat("Gerbang [G]: %s", player.gateUnlocked ? "TERBUKA" : "TERKUNCI"), 600, 54, 18, player.gateUnlocked ? LIME : RED);
-    DrawText("Kontrol: WASD/Panah = Gerak | Spasi = Lompat | B = Store | P = Pause", 40, 86, 16, GRAY);
+    int rightX = energyX + 215;
+    DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), rightX, 26, 20, GOLD);
+    DrawText(TextFormat("Gerbang [G]: %s", player.gateUnlocked ? "TERBUKA" : "TERKUNCI"), rightX, 54, 18, player.gateUnlocked ? LIME : RED);
+    DrawText("WASD/Panah: Gerak | Spasi: Lompat | B: Store | P: Pause", 40, 86, 15, GRAY);
+    DrawText(TextFormat("Buff [1]Bat:%d [2]Shd:%d [3]Mag:%d%s%s",
+        player.stockBattery, player.stockShield, player.stockMagnet,
+        player.hasOneHitShield ? " [SHIELD ON]" : "",
+        (player.magnetTimer > 0.0f) ? TextFormat(" [MAGNET %.0fs]", player.magnetTimer) : ""),
+        540, 86, 15, SKYBLUE);
 
     if (!statusMsg.empty()) {
         DrawText(statusMsg.c_str(), 100, SCREEN_HEIGHT - 42, 18, YELLOW);
     }
 }
 
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, int playerCoins, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
     actionOut = 0;
     skinOut = selectedSkin;
     toggleAudioOut = false;
@@ -214,29 +311,36 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, bool audioMu
     DrawText("NIM   : 2610819210009", 100, 224, 18, WHITE);
     DrawText("Prodi : S1 Rekayasa Elektro - ULM", 100, 248, 18, WHITE);
 
-    // Logo opsional atau ilustrasi prosedural
-    if (assets.hasLogo) {
-        DrawTexturePro(assets.logoTex,
-            { 0, 0, static_cast<float>(assets.logoTex.width), static_cast<float>(assets.logoTex.height) },
-            { 700, 60, 280, 210 }, { 0, 0 }, 0.0f, WHITE);
-    } else {
-        DrawRectangleRounded({ 700, 60, 280, 210 }, 0.12f, 8, Fade(DARKGREEN, 0.5f));
-        DrawRectangleRoundedLines({ 700, 60, 280, 210 }, 0.12f, 8, LIME);
-        float pulse = 42.0f + std::sin(timeSec * 3.0f) * 6.0f;
-        DrawCircle(840, 165, pulse, Fade(SKYBLUE, 0.8f));
-        DrawText("IC-26", 812, 155, 22, BLACK);
+    // Preview Skin Aktif di kanan atas Menu Utama
+    DrawRectangleRounded({ 700, 60, 280, 210 }, 0.12f, 8, Fade(DARKGREEN, 0.45f));
+    DrawRectangleRoundedLines({ 700, 60, 280, 210 }, 0.12f, 8, LIME);
+    DrawText("SKIN AKTIF", 785, 72, 16, LIME);
+    int previewIdx = selectedSkin % JUMLAH_SKIN;
+    if (assets.hasSkinTex[previewIdx]) {
+        Texture2D tex = assets.skinTex[previewIdx];
+        float bob = std::sin(timeSec * 3.0f) * 4.0f;
+        float glow = 54.0f + std::sin(timeSec * 5.0f) * 5.0f;
+        DrawCircleLines(840, static_cast<int>(150.0f + bob), glow, Fade(LIME, 0.6f));
+        float rot = (previewIdx == 2 || previewIdx == 4) ? std::sin(timeSec * 2.5f) * 12.0f : 0.0f;
+        DrawTexturePro(tex,
+            { 0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height) },
+            { 840.0f, 150.0f + bob, 96.0f, 96.0f },
+            { 48.0f, 48.0f }, rot, WHITE);
     }
+    DrawText(skinNames[previewIdx].c_str(), 745, 232, 18, WHITE);
 
     // Tombol Menu
-    bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false;
-    drawUiButton({ 80, 310, 320, 52 }, "MULAI CAMPAIGN (STORY)", DARKGREEN, GREEN, c1);
-    drawUiButton({ 80, 378, 320, 52 }, "MODE LABIRIN ACAK", DARKBLUE, BLUE, c2);
-    drawUiButton({ 80, 446, 320, 48 }, TextFormat("SKIN: %s", skinNames[selectedSkin].c_str()), DARKPURPLE, PURPLE, c3);
-    drawUiButton({ 80, 510, 320, 48 }, audioMuted ? "AUDIO: MATI (KLIK)" : "AUDIO: AKTIF (KLIK)", DARKGRAY, GRAY, c4);
-    drawUiButton({ 80, 574, 320, 48 }, "KELUAR", MAROON, RED, c5);
+    bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false, cStore = false;
+    drawUiButton({ 80, 300, 320, 48 }, "MULAI CAMPAIGN (STORY)", DARKGREEN, GREEN, c1);
+    drawUiButton({ 80, 358, 320, 48 }, "MODE LABIRIN ACAK", DARKBLUE, BLUE, c2);
+    drawUiButton({ 80, 416, 320, 48 }, TextFormat("ELECTRO STORE [S] (%d Koin)", playerCoins), Color{ 120, 80, 10, 255 }, GOLD, cStore);
+    drawUiButton({ 80, 474, 320, 44 }, TextFormat("SKIN: %s", skinNames[selectedSkin].c_str()), DARKPURPLE, PURPLE, c3);
+    drawUiButton({ 80, 528, 320, 44 }, audioMuted ? "AUDIO: MATI (KLIK)" : "AUDIO: AKTIF (KLIK)", DARKGRAY, GRAY, c4);
+    drawUiButton({ 80, 582, 320, 44 }, "KELUAR", MAROON, RED, c5);
 
     if (c1) actionOut = 1;
     if (c2) actionOut = 2;
+    if (cStore) actionOut = 4;
     if (c3) skinOut = (selectedSkin + 1) % JUMLAH_SKIN;
     if (c4) toggleAudioOut = true;
     if (c5) actionOut = 3;
@@ -267,33 +371,142 @@ void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool i
         DrawText(partial.c_str(), 150, 255, 21, WHITE);
     }
 
+    bool textDone = isEnding || (visibleChars >= static_cast<int>(chapter.dialogText.size()));
     float blink = std::sin(timeSec * 5.0f);
     Color btnCol = (blink > 0) ? DARKGREEN : GREEN;
-    drawUiButton({ SCREEN_WIDTH / 2.0f - 130, 490, 260, 52 }, isEnding ? "KEMBALI KE MENU" : "LANJUTKAN", btnCol, LIME, nextClicked);
+    const char* btnLabel = isEnding ? "KEMBALI KE MENU" : (textDone ? "LANJUTKAN" : "TAMPILKAN SEMUA");
+    drawUiButton({ SCREEN_WIDTH / 2.0f - 140, 480, 280, 50 }, btnLabel, btnCol, LIME, nextClicked);
+    const char* hint = textDone ? "[ENTER / SPASI / KLIK: Lanjutkan]" : "[ENTER / SPASI / KLIK: Tampilkan Semua Teks]";
+    DrawText(hint, SCREEN_WIDTH / 2 - MeasureText(hint, 16) / 2, 542, 16, LIGHTGRAY);
 }
 
-void drawStoreScreen(const Player& player, float timeSec, int& buyChoiceOut, bool& closeOut) {
+void drawStoreScreen(const Player& player, float timeSec, std::string& searchQuery, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
     (void)timeSec;
     buyChoiceOut = -1;
     closeOut = false;
 
-    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.78f));
-    DrawRectangleRounded({ 180, 120, 740, 470 }, 0.08f, 8, Color{ 18, 28, 36, 255 });
-    DrawRectangleRoundedLines({ 180, 120, 740, 470 }, 0.08f, 8, GOLD);
+    static float storeScrollY = 0.0f;
 
-    DrawText("ELECTRO COMPONENT STORE", 340, 148, 28, GOLD);
-    DrawText(TextFormat("Koin Anda: %d   |   Tegangan: %d mV", player.coins, player.energy), 320, 192, 20, WHITE);
+    // Input ketik langsung untuk Linear Search
+    int key = GetCharPressed();
+    while (key > 0) {
+        if ((key >= 32) && (key <= 125) && searchQuery.length() < 24) {
+            searchQuery += static_cast<char>(key);
+            storeScrollY = 0.0f;
+        }
+        key = GetCharPressed();
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && !searchQuery.empty()) {
+        searchQuery.pop_back();
+        storeScrollY = 0.0f;
+    }
 
-    bool b0 = false, b1 = false, b2 = false, bClose = false;
-    drawUiButton({ 240, 245, 620, 56 }, TextFormat("1. Tambah Tegangan +25 mV (%d Koin)", itemPrices[0]), DARKGREEN, GREEN, b0);
-    drawUiButton({ 240, 320, 620, 56 }, TextFormat("2. Beli Kunci Gerbang [G] (%d Koin)", itemPrices[1]), DARKBLUE, BLUE, b1);
-    drawUiButton({ 240, 395, 620, 56 }, TextFormat("3. Aktifkan Shield God-Mode 8 Detik (%d Koin)", itemPrices[2]), DARKPURPLE, PURPLE, b2);
-    drawUiButton({ 430, 490, 240, 50 }, "TUTUP STORE", MAROON, RED, bClose);
+    float panelW = 940.0f;
+    float panelH = 630.0f;
+    float panelX = (SCREEN_WIDTH - panelW) * 0.5f;
+    float panelY = (SCREEN_HEIGHT - panelH) * 0.5f;
 
-    if (b0) buyChoiceOut = 0;
-    if (b1) buyChoiceOut = 1;
-    if (b2) buyChoiceOut = 2;
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.82f));
+    DrawRectangleRounded({ panelX, panelY, panelW, panelH }, 0.05f, 8, Color{ 16, 24, 34, 255 });
+    DrawRectangleRoundedLines({ panelX, panelY, panelW, panelH }, 0.05f, 8, GOLD);
+
+    // Baris Atas: Judul + Badge Saldo Koin + Tombol Kembali (ESC)
+    DrawText("ELECTRO COMPONENT STORE", static_cast<int>(panelX + 28), static_cast<int>(panelY + 24), 26, GOLD);
+    DrawRectangleRounded({ panelX + 465, panelY + 18, 260, 38 }, 0.25f, 6, Color{ 38, 32, 12, 255 });
+    DrawRectangleRoundedLines({ panelX + 465, panelY + 18, 260, 38 }, 0.25f, 6, GOLD);
+    DrawText(TextFormat("Saldo: %d Koin", player.coins), static_cast<int>(panelX + 485), static_cast<int>(panelY + 27), 20, GOLD);
+
+    bool bClose = false;
+    drawUiButton({ panelX + panelW - 185, panelY + 18, 160, 38 }, "KEMBALI (ESC)", MAROON, RED, bClose);
     if (bClose) closeOut = true;
+
+    // Baris Kedua: Search di kiri + 4 Tombol Sortir sejajar rapi di kanan
+    float row2Y = panelY + 72;
+    DrawRectangleRounded({ panelX + 28, row2Y, 410, 38 }, 0.2f, 6, Color{ 28, 40, 52, 255 });
+    DrawRectangleRoundedLines({ panelX + 28, row2Y, 410, 38 }, 0.2f, 6, SKYBLUE);
+    DrawText(TextFormat("Cari: %s_", searchQuery.c_str()), static_cast<int>(panelX + 42), static_cast<int>(row2Y + 9), 18, searchQuery.empty() ? GRAY : WHITE);
+
+    bool sDef = false, sAsc = false, sDesc = false, sName = false;
+    float sortX = panelX + 455;
+    drawUiButton({ sortX,       row2Y, 105, 38 }, "Default",  (sortMode == StoreSortMode::DEFAULT)    ? DARKBLUE : DARKGRAY, BLUE, sDef);
+    drawUiButton({ sortX + 115, row2Y, 110, 38 }, "Termurah", (sortMode == StoreSortMode::PRICE_ASC)  ? DARKBLUE : DARKGRAY, BLUE, sAsc);
+    drawUiButton({ sortX + 235, row2Y, 115, 38 }, "Termahal", (sortMode == StoreSortMode::PRICE_DESC) ? DARKBLUE : DARKGRAY, BLUE, sDesc);
+    drawUiButton({ sortX + 360, row2Y, 95,  38 }, "A-Z",      (sortMode == StoreSortMode::NAME_AZ)    ? DARKBLUE : DARKGRAY, BLUE, sName);
+    if (sDef)  sortMode = StoreSortMode::DEFAULT;
+    if (sAsc)  sortMode = StoreSortMode::PRICE_ASC;
+    if (sDesc) sortMode = StoreSortMode::PRICE_DESC;
+    if (sName) sortMode = StoreSortMode::NAME_AZ;
+
+    // Proses Searching & Sorting katalog
+    StoreItem catalog[JUMLAH_STORE_ITEM];
+    StoreItem filtered[JUMLAH_STORE_ITEM];
+    int totalCount = 0;
+    int filteredCount = 0;
+    getStoreCatalog(player, catalog, totalCount);
+    linearSearchStore(catalog, totalCount, searchQuery, filtered, filteredCount);
+    sortStoreItems(filtered, filteredCount, sortMode);
+
+    // Area Utama: Grid Kartu 2 Kolom + Scroll Mouse Wheel
+    float gridX = panelX + 28;
+    float gridY = panelY + 128;
+    float gridW = panelW - 56;
+    float gridH = panelH - 150;
+    float cardW = (gridW - 20.0f) * 0.5f;
+    float cardH = 104.0f;
+    float gapY = 14.0f;
+
+    int totalRows = (filteredCount + 1) / 2;
+    float contentH = totalRows * (cardH + gapY);
+    float maxScroll = (contentH > gridH) ? (contentH - gridH) : 0.0f;
+    storeScrollY -= GetMouseWheelMove() * 28.0f;
+    if (storeScrollY < 0.0f) storeScrollY = 0.0f;
+    if (storeScrollY > maxScroll) storeScrollY = maxScroll;
+
+    BeginScissorMode(static_cast<int>(gridX), static_cast<int>(gridY), static_cast<int>(gridW), static_cast<int>(gridH));
+    if (filteredCount == 0) {
+        DrawText("Item tidak ditemukan! Tekan Backspace untuk hapus pencarian.", static_cast<int>(gridX + 130), static_cast<int>(gridY + 140), 18, ORANGE);
+    } else {
+        for (int i = 0; i < filteredCount; i++) {
+            int col = i % 2;
+            int row = i / 2;
+            float cx = gridX + col * (cardW + 20.0f);
+            float cy = gridY + row * (cardH + gapY) - storeScrollY;
+            const StoreItem& it = filtered[i];
+
+            bool isUpgrade = (it.id >= 3 && it.id <= 5);
+            Color badgeCol = isUpgrade ? PURPLE : (it.isConsumable ? SKYBLUE : GREEN);
+            const char* badgeTxt = isUpgrade ? "UPGRADE" : (it.isConsumable ? "CONSUMABLE" : "INSTANT");
+
+            Rectangle cardRect = { cx, cy, cardW, cardH };
+            Vector2 mPos = GetMousePosition();
+            bool hover = CheckCollisionPointRec(mPos, cardRect) && mPos.y >= gridY && mPos.y <= gridY + gridH;
+            Color bgCol = hover ? Color{ 34, 52, 70, 255 } : Color{ 24, 36, 48, 255 };
+            DrawRectangleRounded(cardRect, 0.12f, 6, bgCol);
+            DrawRectangleRoundedLines(cardRect, 0.12f, 6, hover ? GOLD : DARKGRAY);
+
+            // Badge kategori
+            DrawRectangleRounded({ cx + 12, cy + 10, 105, 22 }, 0.3f, 4, Fade(badgeCol, 0.25f));
+            DrawText(badgeTxt, static_cast<int>(cx + 20), static_cast<int>(cy + 14), 13, badgeCol);
+
+            // Harga di kanan atas kartu
+            DrawText(TextFormat("%d Koin", it.price), static_cast<int>(cx + cardW - 92), static_cast<int>(cy + 12), 18, GOLD);
+
+            // Nama & Deskripsi
+            DrawText(it.name.c_str(), static_cast<int>(cx + 12), static_cast<int>(cy + 40), 18, WHITE);
+            DrawText(it.description.c_str(), static_cast<int>(cx + 12), static_cast<int>(cy + 65), 14, LIGHTGRAY);
+
+            // Stok / Tier di kanan bawah kartu
+            if (it.id == 6) DrawText(TextFormat("Stok: %d", player.stockBattery), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
+            else if (it.id == 7) DrawText(TextFormat("Stok: %d", player.stockShield), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
+            else if (it.id == 8) DrawText(TextFormat("Stok: %d", player.stockMagnet), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
+            else if (isUpgrade) DrawText("Permanen", static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 14, VIOLET);
+
+            if (hover && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                buyChoiceOut = it.id;
+            }
+        }
+    }
+    EndScissorMode();
 }
 
 void drawPauseOverlay(bool& resumeOut, bool& menuOut) {

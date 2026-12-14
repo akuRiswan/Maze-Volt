@@ -10,12 +10,14 @@
 // ============================================================================
 int highScores[JUMLAH_HIGHSCORE] = { 0, 0, 0, 0, 0 };
 std::string skinNames[JUMLAH_SKIN] = {
-    "Elektron Biru (Standar)",
-    "Plasma Emas (Overclock)",
-    "Kuantum Ungu (Stealth)"
+    "IC-26 Classic",
+    "Gold SMD-99",
+    "Neon Cyber Core",
+    "Quantum Plasma",
+    "Crimson Overclock"
 };
 int itemPrices[3] = { 3, 5, 8 }; // 0: +25mV (3 koin), 1: Kunci Gerbang (5 koin), 2: Shield 8s (8 koin)
-bool chapterCleared[JUMLAH_LEVEL] = { false, false, false, false, false };
+bool chapterCleared[JUMLAH_LEVEL] = { false, false, false, false, false, false, false, false, false, false };
 
 // ============================================================================
 // [MATERI: Array Multidimensi (2D Array)]
@@ -103,6 +105,86 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "# # ####### # ######### #",
         "#   C   $   #       # G X",
         "#########################"
+    },
+    // LEVEL 6 (MEDIUM): Jalur Ganda & Resistor Rapat
+    {
+        "#########################",
+        "#P  $ #   R   #   C   $ #",
+        "# ### # ##### # ####### #",
+        "# #   #   $   #   R   # #",
+        "# # ##### ####### ### # #",
+        "# $   R   #  T  #  S  # #",
+        "##### ### # ### # ### # #",
+        "#   C   #   R   #   $   #",
+        "# ##### ######### ##### #",
+        "# # R   $   #   C   R   #",
+        "# # ####### # ######### #",
+        "#   $   C   #   R   # G X",
+        "#########################"
+    },
+    // LEVEL 7 (MEDIUM): Sektor Induktor Bertegangan
+    {
+        "#########################",
+        "#P  R   $   #   C   R   #",
+        "# ######### # ######### #",
+        "#   $   #   #   $   #   #",
+        "####### # ##### # ### ###",
+        "#   C   #  T  S #   R   #",
+        "# ##### ####### # ##### #",
+        "# #   R   $   # #   C   #",
+        "# # ######### # # ##### #",
+        "# # $   R   #   #   $   #",
+        "# ######### ########### #",
+        "#   C   R   $   C   # G X",
+        "#########################"
+    },
+    // LEVEL 8 (HARD): Labirin Gerbang Logika
+    {
+        "#########################",
+        "#P $ R  #   C   #  R  $ #",
+        "### ### # ##### # ### ###",
+        "#   #   R   $   R   #   #",
+        "# ### ############# ### #",
+        "# $   #  T  #  S  #   R #",
+        "# ### # ### # ### # ### #",
+        "# # R   #   C   #   R # #",
+        "# # ##### ##### ##### # #",
+        "#   $   R   $   R   $   #",
+        "####### ######### #######",
+        "#   C   R   $   C   # G X",
+        "#########################"
+    },
+    // LEVEL 9 (HARD): Zona Overclock Kritis
+    {
+        "#########################",
+        "#P R $  #  R  C #  $  R #",
+        "# ##### # ##### # ##### #",
+        "#   C   R   $   R   C   #",
+        "### ######### ###########",
+        "# $   R #  T  S # R   $ #",
+        "# ##### # ##### # ##### #",
+        "# #   $   R   R   $   # #",
+        "# # ################# # #",
+        "# R   C   $   R   C   R #",
+        "# ######### # ######### #",
+        "#   $   R   #   C   # G X",
+        "#########################"
+    },
+    // LEVEL 10 (HARD): Inti Prosesor Utama (Final)
+    {
+        "#########################",
+        "#P $ R C #  R  $ # C R $#",
+        "# ###### # ##### # ######",
+        "# R   $  R   C   R  $   #",
+        "### ######## # ##########",
+        "# $  R  # T  #  S #  R  #",
+        "# ##### # ## # ## # #####",
+        "# # C   R  $ # $  R   C #",
+        "# # ###### # # # ###### #",
+        "# R   $    R   R    $   #",
+        "######### ####### #######",
+        "#   C   R   $   R   # G X",
+        "#########################"
     }
 };
 
@@ -131,6 +213,46 @@ void loadCampaignLevel(int levelIndex, int& startX, int& startY) {
             }
         }
         petaAktif[r][KOLOM] = '\0';
+    }
+
+    // [MATERI: Pathfinding (BFS)]
+    // Validasi 2 rute: (1) P -> S tanpa melewati G, (2) S -> G -> X
+    auto bfsReach = [&](int sx, int sy, char targetChar, bool blockGate) -> bool {
+        bool visited[BARIS][KOLOM] = { false };
+        int qx[BARIS * KOLOM], qy[BARIS * KOLOM];
+        int head = 0, tail = 0;
+        qx[tail] = sx; qy[tail] = sy; tail++;
+        visited[sy][sx] = true;
+        int dirs[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+        while (head < tail) {
+            int cx = qx[head], cy = qy[head]; head++;
+            if (petaAktif[cy][cx] == targetChar) return true;
+            for (int d = 0; d < 4; d++) {
+                int nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+                if (nx > 0 && nx < KOLOM - 1 && ny > 0 && ny < BARIS - 1 && !visited[ny][nx] && petaAktif[ny][nx] != '#') {
+                    if (blockGate && petaAktif[ny][nx] == 'G') continue;
+                    visited[ny][nx] = true;
+                    qx[tail] = nx; qy[tail] = ny; tail++;
+                }
+            }
+        }
+        return false;
+    };
+
+    int termX = -1, termY = -1;
+    for (int r = 0; r < BARIS; r++) {
+        for (int c = 0; c < KOLOM; c++) {
+            if (petaAktif[r][c] == 'T') { termX = c; termY = r; }
+        }
+    }
+    if (termX != -1 && !bfsReach(startX, startY, 'T', true)) {
+        int stepC = (termX > startX) ? 1 : -1;
+        for (int c = startX; c != termX; c += stepC) if (petaAktif[startY][c] == '#') petaAktif[startY][c] = ' ';
+        int stepR = (termY > startY) ? 1 : -1;
+        for (int r = startY; r != termY; r += stepR) if (petaAktif[r][termX] == '#') petaAktif[r][termX] = ' ';
+    }
+    if (!bfsReach(startX, startY, 'X', false)) {
+        for (int c = startX; c < KOLOM - 3; c++) if (petaAktif[BARIS - 2][c] == '#') petaAktif[BARIS - 2][c] = ' ';
     }
 }
 
@@ -252,9 +374,9 @@ void sortAndInsertHighScore(int newScore) {
 }
 
 int getChapterForLevel(int levelIndex) {
-    if (levelIndex <= 1) return 0;
-    if (levelIndex <= 3) return 1;
-    return 2;
+    if (levelIndex <= 2) return 0; // Level 1-3: Easy
+    if (levelIndex <= 6) return 1; // Level 4-7: Medium
+    return 2;                      // Level 8-10: Hard
 }
 
 StoryChapter getStoryChapter(int chapterIndex) {
@@ -349,4 +471,168 @@ void loadHighScores() {
         if (!(in >> highScores[i])) break;  // baca per baris
     }
     in.close();
+}
+
+// ============================================================================
+// [MATERI: Array & Fungsi]
+// Skala kesulitan bertahap untuk 10 Level (Easy 1-3, Medium 4-7, Hard 8-10).
+// ============================================================================
+LevelConfig getLevelConfig(int levelIndex) {
+    static const LevelConfig configs[JUMLAH_LEVEL] = {
+        { 1,  "EASY",   120, 0.135f, 12, 100,  4 },
+        { 2,  "EASY",   120, 0.128f, 14, 220,  5 },
+        { 3,  "EASY",   120, 0.120f, 16, 350,  6 },
+        { 4,  "MEDIUM", 120, 0.112f, 18, 500,  8 },
+        { 5,  "MEDIUM", 120, 0.105f, 20, 680,  9 },
+        { 6,  "MEDIUM", 120, 0.098f, 22, 880,  10 },
+        { 7,  "MEDIUM", 120, 0.092f, 25, 1100, 12 },
+        { 8,  "HARD",   120, 0.086f, 28, 1350, 14 },
+        { 9,  "HARD",   120, 0.080f, 32, 1650, 16 },
+        { 10, "HARD",   120, 0.075f, 35, 2000, 20 }
+    };
+    if (levelIndex < 0) levelIndex = 0;
+    if (levelIndex >= JUMLAH_LEVEL) levelIndex = JUMLAH_LEVEL - 1;
+    return configs[levelIndex];
+}
+
+// ============================================================================
+// [MATERI: Array & Ekonomi Game (Coin Sink)]
+// Mengisi daftar item Electro Store (instant, tier upgrade 1-5, & consumable).
+// ============================================================================
+void getStoreCatalog(const Player& player, StoreItem outItems[], int& outCount) {
+    outCount = JUMLAH_STORE_ITEM;
+    outItems[0] = { 0, "Tambah Tegangan +25 mV", "Isi energi langsung +25 mV", itemPrices[0], false };
+    outItems[1] = { 1, "Kunci Gerbang [G]", "Buka gerbang level saat ini", itemPrices[1], false };
+    outItems[2] = { 2, "Shield God-Mode 8 Detik", "Kebal penuh selama 8 detik", itemPrices[2], false };
+
+    int pBat = 6 + player.tierBattery * 4;
+    int pMot = 7 + player.tierMotor * 5;
+    int pCoin = 8 + player.tierCoinBonus * 5;
+    outItems[3] = { 3, TextFormat("Kapasitas Baterai (Lv.%d/5)", player.tierBattery), "Permanen: +25 mV max energi", pBat, false };
+    outItems[4] = { 4, TextFormat("Efisiensi Motor (Lv.%d/5)", player.tierMotor), "Permanen: Gerak lebih cepat", pMot, false };
+    outItems[5] = { 5, TextFormat("Bonus Koin (Lv.%d/5)", player.tierCoinBonus), "Permanen: +1 koin tiap level", pCoin, false };
+
+    outItems[6] = { 6, "Battery Recharge", "Pakai [1]: +35 mV saat bermain", 4, true };
+    outItems[7] = { 7, "Overclock Shield", "Pakai [2]: Kebal 1x tabrakan", 6, true };
+    outItems[8] = { 8, "Volt Magnet", "Pakai [3]: Tarik koin 8 detik", 7, true };
+    int boxPrice = 5 + (player.mysteryBoxBuyCount * 2);
+    outItems[9] = { 9, "Mystery Circuit Box", "Gacha buff acak (harga dinamis)", boxPrice, true };
+
+    int skinPrices[4] = { 10, 15, 20, 25 };
+    for (int s = 0; s < 4; s++) {
+        int sIdx = s + 1;
+        const char* desc = player.ownedSkins[sIdx]
+            ? ((player.activeSkinIndex == sIdx) ? "Skin sedang AKTIF" : "Klik untuk EQUIP skin ini")
+            : "Beli skin karakter permanen";
+        outItems[10 + s] = { 10 + s, TextFormat("Skin: %s", skinNames[sIdx].c_str()), desc, player.ownedSkins[sIdx] ? 0 : skinPrices[s], false };
+    }
+}
+
+// ============================================================================
+// [MATERI: Searching (Linear Search)]
+// Mencari item di Store yang namanya mengandung kata kunci (case-insensitive).
+// ============================================================================
+void linearSearchStore(const StoreItem items[], int count, const std::string& query, StoreItem outFiltered[], int& outFilteredCount) {
+    outFilteredCount = 0;
+    if (query.empty()) {
+        for (int i = 0; i < count; i++) {
+            outFiltered[outFilteredCount++] = items[i];
+        }
+        return;
+    }
+
+    std::string qLower = query;
+    for (size_t k = 0; k < qLower.size(); k++) {
+        if (qLower[k] >= 'A' && qLower[k] <= 'Z') qLower[k] = (char)(qLower[k] + 32);
+    }
+
+    for (int i = 0; i < count; i++) {
+        std::string nameLower = items[i].name;
+        for (size_t k = 0; k < nameLower.size(); k++) {
+            if (nameLower[k] >= 'A' && nameLower[k] <= 'Z') nameLower[k] = (char)(nameLower[k] + 32);
+        }
+        if (nameLower.find(qLower) != std::string::npos) {
+            outFiltered[outFilteredCount++] = items[i];
+        }
+    }
+}
+
+// ============================================================================
+// [MATERI: Sorting (Bubble Sort)]
+// Mengurutkan katalog item Store berdasarkan harga atau abjad nama A-Z.
+// ============================================================================
+void sortStoreItems(StoreItem items[], int count, StoreSortMode mode) {
+    if (mode == StoreSortMode::DEFAULT || count <= 1) return;
+
+    for (int i = 0; i < count - 1; i++) {
+        for (int j = 0; j < count - i - 1; j++) {
+            bool shouldSwap = false;
+            if (mode == StoreSortMode::PRICE_ASC) {
+                shouldSwap = (items[j].price > items[j + 1].price);
+            } else if (mode == StoreSortMode::PRICE_DESC) {
+                shouldSwap = (items[j].price < items[j + 1].price);
+            } else if (mode == StoreSortMode::NAME_AZ) {
+                shouldSwap = (items[j].name > items[j + 1].name);
+            }
+            if (shouldSwap) {
+                StoreItem temp = items[j];
+                items[j] = items[j + 1];
+                items[j + 1] = temp;
+            }
+        }
+    }
+}
+
+// ============================================================================
+// [MATERI: File I/O]
+// Menyimpan & memuat data ekonomi pemain (koin, stok consumable, tier upgrade)
+// ke file savedata.txt agar progres tidak hilang saat Game Over atau ke Menu.
+// ============================================================================
+void savePlayerData(const Player& player) {
+    std::ofstream file("savedata.txt");
+    if (file.is_open()) {
+        file << player.coins << " "
+             << player.stockBattery << " "
+             << player.stockShield << " "
+             << player.stockMagnet << " "
+             << player.mysteryBoxBuyCount << " "
+             << player.tierBattery << " "
+             << player.tierMotor << " "
+             << player.tierCoinBonus << " "
+             << player.activeSkinIndex;
+        for (int i = 0; i < JUMLAH_SKIN; i++) {
+            file << " " << (player.ownedSkins[i] ? 1 : 0);
+        }
+        file << "\n";
+        file.close();
+    }
+}
+
+void loadPlayerData(Player& player) {
+    player.coins = 50;
+    player.ownedSkins[0] = true;
+    for (int i = 1; i < JUMLAH_SKIN; i++) player.ownedSkins[i] = false;
+
+    std::ifstream file("savedata.txt");
+    if (file.is_open()) {
+        file >> player.coins
+             >> player.stockBattery
+             >> player.stockShield
+             >> player.stockMagnet
+             >> player.mysteryBoxBuyCount
+             >> player.tierBattery
+             >> player.tierMotor
+             >> player.tierCoinBonus
+             >> player.activeSkinIndex;
+        for (int i = 0; i < JUMLAH_SKIN; i++) {
+            int owned = (i == 0) ? 1 : 0;
+            if (file >> owned) {
+                player.ownedSkins[i] = (owned != 0);
+            }
+        }
+        if (player.activeSkinIndex < 0 || player.activeSkinIndex >= JUMLAH_SKIN || !player.ownedSkins[player.activeSkinIndex]) {
+            player.activeSkinIndex = 0;
+        }
+        file.close();
+    }
 }

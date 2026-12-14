@@ -55,12 +55,12 @@ static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX
     player.hitFlashTimer = 0.0f;
 
     if (resetAll) {
-        player.energy = cfg.startEnergy;
-        player.coins = 0;
         player.score = 0;
         player.steps = 0;
         player.godMode = false;
         player.godModeTimer = 0.0f;
+        player.hasOneHitShield = false;
+        player.magnetTimer = 0.0f;
         player.totalPlayTime = 0.0;
     }
     player.skinName = skinNames[player.activeSkinIndex];
@@ -91,6 +91,10 @@ static void updatePlayerPhysics(Player& player, const GameConfig& cfg, float dt)
             player.godModeTimer = 0.0f;
         }
     }
+    if (player.magnetTimer > 0.0f) {
+        player.magnetTimer -= dt;
+        if (player.magnetTimer < 0.0f) player.magnetTimer = 0.0f;
+    }
 }
 
 int main() {
@@ -119,8 +123,10 @@ int main() {
 
     computeChapterStats();
     loadHighScores();
+    GameState storeReturnState = GameState::MENU;
 
     Player player = {};
+    loadPlayerData(player);
     player.activeSkinIndex = 0;
     player.skinName = skinNames[0];
     // ← TAMBAH: virtual canvas untuk scaling
@@ -186,6 +192,46 @@ int main() {
                 state = GameState::PAUSED;
             }
 
+            // [MATERI: Ekonomi Game (Consumable Buffs)]
+            // Aktivasi item consumable saat bermain dengan tombol 1, 2, 3
+            if (IsKeyPressed(KEY_ONE) && player.stockBattery > 0) {
+                player.stockBattery--;
+                player.energy += 35;
+                playSfxCoin(audio);
+                statusMessage = "Battery Recharge dipakai! +35 mV!";
+            }
+            if (IsKeyPressed(KEY_TWO) && player.stockShield > 0 && !player.hasOneHitShield) {
+                player.stockShield--;
+                player.hasOneHitShield = true;
+                playSfxLevelUp(audio);
+                statusMessage = "Overclock Shield aktif (Kebal 1x tabrakan)!";
+            }
+            if (IsKeyPressed(KEY_THREE) && player.stockMagnet > 0) {
+                player.stockMagnet--;
+                player.magnetTimer = 8.0f;
+                playSfxLevelUp(audio);
+                statusMessage = "Volt Magnet aktif 8 detik!";
+            }
+
+            // Efek Volt Magnet: tarik koin otomatis dalam radius 3 tile
+            if (player.magnetTimer > 0.0f) {
+                for (int r = player.gridY - 3; r <= player.gridY + 3; r++) {
+                    for (int c = player.gridX - 3; c <= player.gridX + 3; c++) {
+                        if (r >= 0 && r < BARIS && c >= 0 && c < KOLOM && petaAktif[r][c] == '$') {
+                            petaAktif[r][c] = ' ';
+                            player.coins++;
+                            player.score += 50;
+                            playSfxCoin(audio);
+                            float mx = static_cast<float>(MAP_OFFSET_X + c * TILE_SIZE + TILE_SIZE / 2);
+                            float my = static_cast<float>(MAP_OFFSET_Y + r * TILE_SIZE + TILE_SIZE / 2);
+                            spawnParticles(particles, MAX_PARTICLES, mx, my, GOLD, 10);
+                        }
+                    }
+                }
+            }
+
+            LevelConfig lvlCfg = getLevelConfig(currentLevel);
+
             // ================================================================
             // [MATERI: Operator dan Identifier]
             // Operator logika (&&, ||, !) dan relasional (>=, <, !=) untuk
@@ -201,7 +247,9 @@ int main() {
                 if (dx != 0 || dy != 0) {
                     int nx = player.gridX + dx;
                     int ny = player.gridY + dy;
-                    moveTimer = config.moveCooldown;
+                    float baseCd = isRandomMode ? config.moveCooldown : lvlCfg.moveCooldown;
+                    moveTimer = baseCd - (player.tierMotor * 0.008f);
+                    if (moveTimer < 0.05f) moveTimer = 0.05f;
 
                     if (nx >= 0 && nx < KOLOM && ny >= 0 && ny < BARIS) {
                         char target = petaAktif[ny][nx];
@@ -236,14 +284,20 @@ int main() {
                                 playSfxCoin(audio);
                                 spawnParticles(particles, MAX_PARTICLES, px, py, SKYBLUE, 14);
                             } else if (target == 'R') {
-                                if (!player.godMode) {
-                                    player.energy -= config.resistorDamage;
+                                if (player.godMode) {
+                                    statusMessage = "Shield God-Mode aktif! Resistor ditahan.";
+                                } else if (player.hasOneHitShield) {
+                                    player.hasOneHitShield = false;
+                                    statusMessage = "Overclock Shield menahan 1x tabrakan Resistor!";
+                                    playSfxLevelUp(audio);
+                                    spawnParticles(particles, MAX_PARTICLES, px, py, SKYBLUE, 14);
+                                } else {
+                                    int dmg = isRandomMode ? config.resistorDamage : lvlCfg.resistorDamage;
+                                    player.energy -= dmg;
                                     player.hitFlashTimer = 0.25f;
-                                    statusMessage = "Terkena Resistor: Tegangan -8 mV!";
+                                    statusMessage = TextFormat("Terkena Resistor: Tegangan -%d mV!", dmg);
                                     playSfxHit(audio);
                                     spawnParticles(particles, MAX_PARTICLES, px, py, RED, 16);
-                                } else {
-                                    statusMessage = "Shield aktif! Resistor ditahan.";
                                 }
                             } else if (target == 'T') {
                                 if (linearSearchTerminal(404)) {
@@ -256,10 +310,15 @@ int main() {
                                 }
                             } else if (target == 'S') {
                                 playSfxMenu(audio);
+                                storeReturnState = GameState::PLAYING;
                                 state = GameState::STORE;
                             } else if (target == 'X') {
+                                int reward = (isRandomMode ? 5 : lvlCfg.coinReward) + player.tierCoinBonus;
+                                player.coins += reward;
                                 player.score += 200 + player.energy;
+                                savePlayerData(player);
                                 playSfxLevelUp(audio);
+                                statusMessage = TextFormat("Level selesai! Hadiah +%d Koin!", reward);
                                 if (isRandomMode) {
                                     sortAndInsertHighScore(player.score);
                                     state = GameState::ENDING;
@@ -273,6 +332,9 @@ int main() {
                                         int sx = 1, sy = 1;
                                         loadCampaignLevel(currentLevel, sx, sy);
                                         initPlayerForLevel(player, config, sx, sy, false);
+                                        LevelConfig nextCfg = getLevelConfig(currentLevel);
+                                        player.maxEnergy = nextCfg.maxEnergy + (player.tierBattery * 25);
+                                        player.energy = player.maxEnergy;
                                         storyTypeTimer = 0.0f;
                                         storyVisibleChars = 0;
                                         state = GameState::CHAPTER_TRANSITION;
@@ -283,6 +345,7 @@ int main() {
                             if (player.energy <= 0) {
                                 player.energy = 0;
                                 sortAndInsertHighScore(player.score);
+                                savePlayerData(player);
                                 state = GameState::GAME_OVER;
                             }
                         }
@@ -303,7 +366,8 @@ int main() {
             int action = 0;
             int newSkin = player.activeSkinIndex;
             bool toggleAudio = false;
-            drawMenuScreen(assets, player.activeSkinIndex, audio.muted, timeSec, action, newSkin, toggleAudio);
+            drawMenuScreen(assets, player.activeSkinIndex, player.coins, audio.muted, timeSec, action, newSkin, toggleAudio);
+            if (IsKeyPressed(KEY_S)) action = 4;
 
             if (newSkin != player.activeSkinIndex) {
                 player.activeSkinIndex = newSkin;
@@ -321,6 +385,8 @@ int main() {
                 int sx = 1, sy = 1;
                 loadCampaignLevel(currentLevel, sx, sy);
                 initPlayerForLevel(player, config, sx, sy, true);
+                player.maxEnergy = getLevelConfig(0).maxEnergy + (player.tierBattery * 25);
+                player.energy = player.maxEnergy;
                 storyTypeTimer = 0.0f;
                 storyVisibleChars = 0;
                 statusMessage = "Gunakan WASD/Panah untuk bergerak.";
@@ -331,32 +397,52 @@ int main() {
                 int sx = 1, sy = 1;
                 generateRandomMaze(sx, sy);
                 initPlayerForLevel(player, config, sx, sy, true);
+                player.maxEnergy = getLevelConfig(0).maxEnergy + (player.tierBattery * 25);
+                player.energy = player.maxEnergy;
                 statusMessage = "Mode Labirin Acak dimulai!";
                 state = GameState::PLAYING;
             } else if (action == 3) {
                 exitGame = true;
+            } else if (action == 4) {
+                playSfxMenu(audio);
+                storeReturnState = GameState::MENU;
+                state = GameState::STORE;
             }
         } else if (state == GameState::STORY_INTRO || state == GameState::CHAPTER_TRANSITION || state == GameState::ENDING) {
             bool nextClicked = false;
             StoryChapter ch = getStoryChapter(activeChapter);
             drawStoryDialogScreen(ch, storyVisibleChars, (state == GameState::ENDING), player, timeSec, nextClicked);
-            if (nextClicked || IsKeyPressed(KEY_ENTER)) {
-                playSfxMenu(audio);
-                if (state == GameState::ENDING) {
-                    state = GameState::MENU;
+            if (nextClicked || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
+                int totalChars = static_cast<int>(ch.dialogText.size());
+                if (state != GameState::ENDING && storyVisibleChars < totalChars) {
+                    storyVisibleChars = totalChars;
+                    storyTypeTimer = static_cast<float>(totalChars);
                 } else {
-                    state = GameState::PLAYING;
+                    playSfxMenu(audio);
+                    if (state == GameState::ENDING) {
+                        state = GameState::MENU;
+                    } else {
+                        state = GameState::PLAYING;
+                    }
                 }
             }
         } else {
-            drawPcbBoard(theme, player, timeSec);
+            drawPcbBoard(theme, player, assets, timeSec);
             drawParticles(particles, MAX_PARTICLES);
             drawGameplayHud(player, currentLevel, isRandomMode, theme, statusMessage);
 
             if (state == GameState::STORE) {
+                static std::string storeSearchQuery = "";
+                static StoreSortMode storeSortMode = StoreSortMode::DEFAULT;
                 int buyChoice = -1;
                 bool closeStore = false;
-                drawStoreScreen(player, timeSec, buyChoice, closeStore);
+                drawStoreScreen(player, timeSec, storeSearchQuery, storeSortMode, buyChoice, closeStore);
+                int boxPrice = 5 + (player.mysteryBoxBuyCount * 2);
+
+                int pBat = 6 + player.tierBattery * 4;
+                int pMot = 7 + player.tierMotor * 5;
+                int pCoin = 8 + player.tierCoinBonus * 5;
+
                 if (buyChoice == 0 && player.coins >= itemPrices[0]) {
                     player.coins -= itemPrices[0];
                     player.energy += 25;
@@ -373,10 +459,81 @@ int main() {
                     player.godModeTimer = 8.0f;
                     playSfxLevelUp(audio);
                     statusMessage = "Shield God-Mode aktif 8 detik!";
+                } else if (buyChoice == 3 && player.tierBattery < 5 && player.coins >= pBat) {
+                    player.coins -= pBat;
+                    player.tierBattery++;
+                    player.maxEnergy += 25;
+                    player.energy += 25;
+                    playSfxLevelUp(audio);
+                    statusMessage = TextFormat("Kapasitas Baterai Lv.%d!", player.tierBattery);
+                } else if (buyChoice == 4 && player.tierMotor < 5 && player.coins >= pMot) {
+                    player.coins -= pMot;
+                    player.tierMotor++;
+                    playSfxLevelUp(audio);
+                    statusMessage = TextFormat("Efisiensi Motor Lv.%d!", player.tierMotor);
+                } else if (buyChoice == 5 && player.tierCoinBonus < 5 && player.coins >= pCoin) {
+                    player.coins -= pCoin;
+                    player.tierCoinBonus++;
+                    playSfxLevelUp(audio);
+                    statusMessage = TextFormat("Bonus Koin Lv.%d!", player.tierCoinBonus);
+                } else if (buyChoice == 6 && player.coins >= 4) {
+                    player.coins -= 4;
+                    player.stockBattery++;
+                    playSfxCoin(audio);
+                    statusMessage = "Battery Recharge dibeli! Tekan [1] saat bermain.";
+                } else if (buyChoice == 7 && player.coins >= 6) {
+                    player.coins -= 6;
+                    player.stockShield++;
+                    playSfxCoin(audio);
+                    statusMessage = "Overclock Shield dibeli! Tekan [2] saat bermain.";
+                } else if (buyChoice == 8 && player.coins >= 7) {
+                    player.coins -= 7;
+                    player.stockMagnet++;
+                    playSfxCoin(audio);
+                    statusMessage = "Volt Magnet dibeli! Tekan [3] saat bermain.";
+                } else if (buyChoice == 9 && player.coins >= boxPrice) {
+                    player.coins -= boxPrice;
+                    player.mysteryBoxBuyCount++;
+                    int roll = GetRandomValue(0, 3);
+                    if (roll == 0) {
+                        player.stockBattery++;
+                        statusMessage = "Mystery Box: Dapat +1 Battery Recharge!";
+                    } else if (roll == 1) {
+                        player.stockShield++;
+                        statusMessage = "Mystery Box: Dapat +1 Overclock Shield!";
+                    } else if (roll == 2) {
+                        player.stockMagnet++;
+                        statusMessage = "Mystery Box: Dapat +1 Volt Magnet!";
+                    } else {
+                        player.energy += 40;
+                        statusMessage = "Mystery Box: Jackpot +40 mV Energi!";
+                    }
+                    playSfxLevelUp(audio);
+                } else if (buyChoice >= 10 && buyChoice <= 13) {
+                    int sIdx = buyChoice - 9; // Skin 1..4
+                    int skinPrices[4] = { 10, 15, 20, 25 };
+                    int price = skinPrices[sIdx - 1];
+                    if (player.ownedSkins[sIdx]) {
+                        player.activeSkinIndex = sIdx;
+                        player.skinName = skinNames[sIdx];
+                        playSfxMenu(audio);
+                        statusMessage = TextFormat("Skin %s dipasang!", skinNames[sIdx].c_str());
+                    } else if (player.coins >= price) {
+                        player.coins -= price;
+                        player.ownedSkins[sIdx] = true;
+                        player.activeSkinIndex = sIdx;
+                        player.skinName = skinNames[sIdx];
+                        playSfxLevelUp(audio);
+                        statusMessage = TextFormat("Skin %s dibeli & dipasang!", skinNames[sIdx].c_str());
+                    }
+                }
+                if (buyChoice != -1) {
+                    savePlayerData(player);
                 }
                 if (closeStore || IsKeyPressed(KEY_ESCAPE)) {
                     playSfxMenu(audio);
-                    state = GameState::PLAYING;
+                    savePlayerData(player);
+                    state = storeReturnState;
                 }
             } else if (state == GameState::PAUSED) {
                 bool resume = false, toMenu = false;
@@ -397,6 +554,8 @@ int main() {
                     if (isRandomMode) generateRandomMaze(sx, sy);
                     else loadCampaignLevel(currentLevel, sx, sy);
                     initPlayerForLevel(player, config, sx, sy, true);
+                player.maxEnergy = getLevelConfig(0).maxEnergy + (player.tierBattery * 25);
+                player.energy = player.maxEnergy;
                     state = GameState::PLAYING;
                 } else if (toMenu) {
                     playSfxMenu(audio);

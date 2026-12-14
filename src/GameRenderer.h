@@ -8,8 +8,10 @@
 struct RendererAssets {
     Texture2D logoTex;
     Texture2D hudTex;
+    Texture2D skinTex[JUMLAH_SKIN];
     bool hasLogo;
     bool hasHud;
+    bool hasSkinTex[JUMLAH_SKIN];
 };
 
 // Memuat tekstur eksternal jika tersedia (fallback prosedural jika tidak ada)
@@ -23,7 +25,7 @@ bool drawUiButton(Rectangle rect, const char* text, Color baseColor, Color hover
 void drawDynamicBackground(const ThemePalette& theme, float timeSec);
 
 // Menggambar peta PCB, item, rintangan, dan pemain
-void drawPcbBoard(const ThemePalette& theme, const Player& player, float timeSec);
+void drawPcbBoard(const ThemePalette& theme, const Player& player, const RendererAssets& assets, float timeSec);
 
 // Menggambar partikel aktif
 void drawParticles(const Particle particles[], int maxCount);
@@ -32,13 +34,13 @@ void drawParticles(const Particle particles[], int maxCount);
 void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, const ThemePalette& theme, const std::string& statusMsg);
 
 // Menggambar layar Menu Utama (mempertahankan identitas Riswan / NIM 2610819210009)
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut);
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, int playerCoins, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut);
 
 // Menggambar kotak dialog cerita dengan animasi ketik (typewriter)
 void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool isEnding, const Player& player, float timeSec, bool& nextClicked);
 
-// Menggambar layar Toko Komponen (Electro Store)
-void drawStoreScreen(const Player& player, float timeSec, int& buyChoiceOut, bool& closeOut);
+// Menggambar layar Toko Komponen (Electro Store) dengan Searching & Sorting
+void drawStoreScreen(const Player& player, float timeSec, std::string& searchQuery, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut);
 
 // Menggambar overlay Pause & Game Over
 void drawPauseOverlay(bool& resumeOut, bool& menuOut);
