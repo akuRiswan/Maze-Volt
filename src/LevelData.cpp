@@ -196,6 +196,30 @@ float chapterStats[JUMLAH_CHAPTER][4] = { 0 };
 // Menyalin peta dari petaCampaign ke petaAktif menggunakan nested loop,
 // sekaligus menemukan koordinat awal pemain 'P'.
 // ============================================================================
+// [MATERI: Pathfinding (BFS)]
+// Helper BFS untuk mengecek keterjangkauan sel target pada petaAktif
+static bool bfsReach(int sx, int sy, char targetChar, bool blockGate) {
+    bool visited[BARIS][KOLOM] = { false };
+    int qx[BARIS * KOLOM], qy[BARIS * KOLOM];
+    int head = 0, tail = 0;
+    qx[tail] = sx; qy[tail] = sy; tail++;
+    visited[sy][sx] = true;
+    int dirs[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
+    while (head < tail) {
+        int cx = qx[head], cy = qy[head]; head++;
+        if (petaAktif[cy][cx] == targetChar) return true;
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + dirs[d][0], ny = cy + dirs[d][1];
+            if (nx >= 0 && nx < KOLOM && ny >= 0 && ny < BARIS && !visited[ny][nx] && petaAktif[ny][nx] != '#') {
+                if (blockGate && petaAktif[ny][nx] == 'G') continue;
+                visited[ny][nx] = true;
+                qx[tail] = nx; qy[tail] = ny; tail++;
+            }
+        }
+    }
+    return false;
+}
+
 void loadCampaignLevel(int levelIndex, int& startX, int& startY) {
     if (levelIndex < 0) levelIndex = 0;
     if (levelIndex >= JUMLAH_LEVEL) levelIndex = JUMLAH_LEVEL - 1;
@@ -215,29 +239,7 @@ void loadCampaignLevel(int levelIndex, int& startX, int& startY) {
         petaAktif[r][KOLOM] = '\0';
     }
 
-    // [MATERI: Pathfinding (BFS)]
-    // Validasi 2 rute: (1) P -> S tanpa melewati G, (2) S -> G -> X
-    auto bfsReach = [&](int sx, int sy, char targetChar, bool blockGate) -> bool {
-        bool visited[BARIS][KOLOM] = { false };
-        int qx[BARIS * KOLOM], qy[BARIS * KOLOM];
-        int head = 0, tail = 0;
-        qx[tail] = sx; qy[tail] = sy; tail++;
-        visited[sy][sx] = true;
-        int dirs[4][2] = { {1,0}, {-1,0}, {0,1}, {0,-1} };
-        while (head < tail) {
-            int cx = qx[head], cy = qy[head]; head++;
-            if (petaAktif[cy][cx] == targetChar) return true;
-            for (int d = 0; d < 4; d++) {
-                int nx = cx + dirs[d][0], ny = cy + dirs[d][1];
-                if (nx >= 0 && nx < KOLOM && ny >= 0 && ny < BARIS && !visited[ny][nx] && petaAktif[ny][nx] != '#') {
-                    if (blockGate && petaAktif[ny][nx] == 'G') continue;
-                    visited[ny][nx] = true;
-                    qx[tail] = nx; qy[tail] = ny; tail++;
-                }
-            }
-        }
-        return false;
-    };
+    // Validasi 2 rute: (1) P -> T tanpa melewati G, (2) P -> G -> X
 
     int termX = -1, termY = -1;
     for (int r = 0; r < BARIS; r++) {
@@ -281,37 +283,44 @@ static void galiLorongRekursif(int r, int c) {
 }
 
 void generateRandomMaze(int& startX, int& startY) {
-    for (int r = 0; r < BARIS; r++) {
-        for (int c = 0; c < KOLOM; c++) {
-            petaAktif[r][c] = '#';
+    bool valid = false;
+    do {
+        for (int r = 0; r < BARIS; r++) {
+            for (int c = 0; c < KOLOM; c++) {
+                petaAktif[r][c] = '#';
+            }
+            petaAktif[r][KOLOM] = '\0';
         }
-        petaAktif[r][KOLOM] = '\0';
-    }
 
-    galiLorongRekursif(1, 1);
-    startX = 1;
-    startY = 1;
-    petaAktif[1][1] = ' ';
+        galiLorongRekursif(1, 1);
+        startX = 1;
+        startY = 1;
+        petaAktif[1][1] = ' ';
 
-    // Pastikan jalur menuju Finish [X] dan Gerbang [G] terbuka
-    petaAktif[BARIS - 2][KOLOM - 1] = 'X';
-    petaAktif[BARIS - 2][KOLOM - 2] = ' ';
-    petaAktif[BARIS - 2][KOLOM - 3] = 'G';
-    petaAktif[BARIS - 2][KOLOM - 4] = ' ';
+        // Pastikan jalur menuju Finish [X] dan Gerbang [G] terbuka
+        petaAktif[BARIS - 2][KOLOM - 1] = 'X';
+        petaAktif[BARIS - 2][KOLOM - 2] = ' ';
+        petaAktif[BARIS - 2][KOLOM - 3] = 'G';
+        petaAktif[BARIS - 2][KOLOM - 4] = ' ';
 
-    // Sebar item secara acak di lorong kosong
-    for (int r = 1; r < BARIS - 1; r++) {
-        for (int c = 1; c < KOLOM - 1; c++) {
-            if (petaAktif[r][c] == ' ' && !(r == 1 && c == 1)) {
-                int roll = rand() % 100;
-                if (roll < 12) petaAktif[r][c] = '$';
-                else if (roll < 16) petaAktif[r][c] = 'C';
-                else if (roll < 21) petaAktif[r][c] = 'R';
+        // Sebar item secara acak di lorong kosong
+        for (int r = 1; r < BARIS - 1; r++) {
+            for (int c = 1; c < KOLOM - 1; c++) {
+                if (petaAktif[r][c] == ' ' && !(r == 1 && c == 1)) {
+                    int roll = rand() % 100;
+                    if (roll < 12) petaAktif[r][c] = '$';
+                    else if (roll < 16) petaAktif[r][c] = 'C';
+                    else if (roll < 21) petaAktif[r][c] = 'R';
+                }
             }
         }
-    }
-    petaAktif[3][3] = 'T';
-    petaAktif[5][5] = 'S';
+        petaAktif[3][3] = 'T';
+        petaAktif[5][5] = 'S';
+
+        valid = bfsReach(startX, startY, 'T', true)
+             && !bfsReach(startX, startY, 'X', true)
+             && bfsReach(startX, startY, 'X', false);
+    } while (!valid);
 }
 
 // ============================================================================

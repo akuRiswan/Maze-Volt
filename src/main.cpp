@@ -53,14 +53,14 @@ static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX
     player.visualY = static_cast<float>(startY);
     player.gateUnlocked = false;
     player.hitFlashTimer = 0.0f;
+    player.godMode = false;
+    player.godModeTimer = 0.0f;
+    player.magnetTimer = 0.0f;
 
     if (resetAll) {
         player.score = 0;
         player.steps = 0;
-        player.godMode = false;
-        player.godModeTimer = 0.0f;
         player.hasOneHitShield = false;
-        player.magnetTimer = 0.0f;
         player.totalPlayTime = 0.0;
     }
     player.skinName = skinNames[player.activeSkinIndex];
@@ -140,6 +140,8 @@ int main() {
     float storyTypeTimer = 0.0f;
     int storyVisibleChars = 0;
     std::string statusMessage = "";
+    std::string storeSearchQuery = "";
+    StoreSortMode storeSortMode = StoreSortMode::DEFAULT;
 
     bool exitGame = false; // Tambahan: variabel untuk keluar game dengan aman
 
@@ -198,18 +200,21 @@ int main() {
             if (IsKeyPressed(KEY_ONE) && player.stockBattery > 0) {
                 player.stockBattery--;
                 player.energy += 35;
+                savePlayerData(player);
                 playSfxCoin(audio);
                 statusMessage = "Battery Recharge dipakai! +35 mV!";
             }
             if (IsKeyPressed(KEY_TWO) && player.stockShield > 0 && !player.hasOneHitShield) {
                 player.stockShield--;
                 player.hasOneHitShield = true;
+                savePlayerData(player);
                 playSfxLevelUp(audio);
                 statusMessage = "Overclock Shield aktif (Kebal 1x tabrakan)!";
             }
             if (IsKeyPressed(KEY_THREE) && player.stockMagnet > 0) {
                 player.stockMagnet--;
                 player.magnetTimer = 8.0f;
+                savePlayerData(player);
                 playSfxLevelUp(audio);
                 statusMessage = "Volt Magnet aktif 8 detik!";
             }
@@ -311,6 +316,8 @@ int main() {
                                 }
                             } else if (target == 'S') {
                                 playSfxMenu(audio);
+                                storeSearchQuery.clear();
+                                while (GetCharPressed() > 0) {}
                                 storeReturnState = GameState::PLAYING;
                                 state = GameState::STORE;
                             } else if (target == 'X') {
@@ -343,7 +350,7 @@ int main() {
                                 }
                             }
 
-                            if (player.energy <= 0) {
+                            if (state != GameState::ENDING && player.energy <= 0) {
                                 player.energy = 0;
                                 sortAndInsertHighScore(player.score);
                                 savePlayerData(player);
@@ -407,6 +414,8 @@ int main() {
                 exitGame = true;
             } else if (action == 4) {
                 playSfxMenu(audio);
+                storeSearchQuery.clear();
+                while (GetCharPressed() > 0) {}
                 storeReturnState = GameState::MENU;
                 state = GameState::STORE;
             }
@@ -434,8 +443,6 @@ int main() {
             drawGameplayHud(player, currentLevel, isRandomMode, theme, statusMessage);
 
             if (state == GameState::STORE) {
-                static std::string storeSearchQuery = "";
-                static StoreSortMode storeSortMode = StoreSortMode::DEFAULT;
                 int buyChoice = -1;
                 bool closeStore = false;
                 drawStoreScreen(player, storeReturnState == GameState::MENU, timeSec, storeSearchQuery, storeSortMode, buyChoice, closeStore);
@@ -547,6 +554,7 @@ int main() {
                     escHandled = true;
                 } else if (toMenu) {
                     playSfxMenu(audio);
+                    savePlayerData(player);
                     state = GameState::MENU;
                 }
             } else if (state == GameState::GAME_OVER) {
@@ -563,6 +571,7 @@ int main() {
                     state = GameState::PLAYING;
                 } else if (toMenu) {
                     playSfxMenu(audio);
+                    savePlayerData(player);
                     state = GameState::MENU;
                 }
             }
@@ -583,6 +592,7 @@ int main() {
     UnloadRenderTexture(virtualCanvas);
     unloadRendererAssets(assets);
     unloadAudioSystem(audio);
+    savePlayerData(player);
     CloseWindow();
     return 0;
 }
