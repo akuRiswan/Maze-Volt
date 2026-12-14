@@ -295,7 +295,7 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     }
 }
 
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, int playerCoins, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
     actionOut = 0;
     skinOut = selectedSkin;
     toggleAudioOut = false;
@@ -341,7 +341,17 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, int playerCo
     if (c1) actionOut = 1;
     if (c2) actionOut = 2;
     if (cStore) actionOut = 4;
-    if (c3) skinOut = (selectedSkin + 1) % JUMLAH_SKIN;
+    if (c3) {
+        int nextSkin = selectedSkin;
+        for (int step = 1; step <= JUMLAH_SKIN; step++) {
+            int candidate = (selectedSkin + step) % JUMLAH_SKIN;
+            if (ownedSkins[candidate]) {
+                nextSkin = candidate;
+                break;
+            }
+        }
+        skinOut = nextSkin;
+    }
     if (c4) toggleAudioOut = true;
     if (c5) actionOut = 3;
 
@@ -380,7 +390,7 @@ void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool i
     DrawText(hint, SCREEN_WIDTH / 2 - MeasureText(hint, 16) / 2, 542, 16, LIGHTGRAY);
 }
 
-void drawStoreScreen(const Player& player, float timeSec, std::string& searchQuery, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
+void drawStoreScreen(const Player& player, bool fromMenu, float timeSec, std::string& searchQuery, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
     (void)timeSec;
     buyChoiceOut = -1;
     closeOut = false;
@@ -477,10 +487,11 @@ void drawStoreScreen(const Player& player, float timeSec, std::string& searchQue
             Color badgeCol = isUpgrade ? PURPLE : (it.isConsumable ? SKYBLUE : GREEN);
             const char* badgeTxt = isUpgrade ? "UPGRADE" : (it.isConsumable ? "CONSUMABLE" : "INSTANT");
 
+            bool unavailable = (fromMenu && it.id >= 0 && it.id <= 2);
             Rectangle cardRect = { cx, cy, cardW, cardH };
             Vector2 mPos = GetMousePosition();
-            bool hover = CheckCollisionPointRec(mPos, cardRect) && mPos.y >= gridY && mPos.y <= gridY + gridH;
-            Color bgCol = hover ? Color{ 34, 52, 70, 255 } : Color{ 24, 36, 48, 255 };
+            bool hover = !unavailable && CheckCollisionPointRec(mPos, cardRect) && mPos.y >= gridY && mPos.y <= gridY + gridH;
+            Color bgCol = unavailable ? Color{ 18, 22, 28, 255 } : (hover ? Color{ 34, 52, 70, 255 } : Color{ 24, 36, 48, 255 });
             DrawRectangleRounded(cardRect, 0.12f, 6, bgCol);
             DrawRectangleRoundedLines(cardRect, 0.12f, 6, hover ? GOLD : DARKGRAY);
 
@@ -496,7 +507,8 @@ void drawStoreScreen(const Player& player, float timeSec, std::string& searchQue
             DrawText(it.description.c_str(), static_cast<int>(cx + 12), static_cast<int>(cy + 65), 14, LIGHTGRAY);
 
             // Stok / Tier di kanan bawah kartu
-            if (it.id == 6) DrawText(TextFormat("Stok: %d", player.stockBattery), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
+            if (unavailable) DrawText("Tidak tersedia", static_cast<int>(cx + cardW - 115), static_cast<int>(cy + 74), 14, RED);
+            else if (it.id == 6) DrawText(TextFormat("Stok: %d", player.stockBattery), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
             else if (it.id == 7) DrawText(TextFormat("Stok: %d", player.stockShield), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
             else if (it.id == 8) DrawText(TextFormat("Stok: %d", player.stockMagnet), static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 15, SKYBLUE);
             else if (isUpgrade) DrawText("Permanen", static_cast<int>(cx + cardW - 85), static_cast<int>(cy + 74), 14, VIOLET);

@@ -113,6 +113,7 @@ int main() {
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);  // izinkan resize
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Maze-Volt");
+    SetExitKey(KEY_NULL);
     SetTargetFPS(60);
 
     AudioSystem audio;
@@ -127,8 +128,6 @@ int main() {
 
     Player player = {};
     loadPlayerData(player);
-    player.activeSkinIndex = 0;
-    player.skinName = skinNames[0];
     // ← TAMBAH: virtual canvas untuk scaling
     RenderTexture2D virtualCanvas = LoadRenderTexture(SCREEN_WIDTH, SCREEN_HEIGHT);
 
@@ -153,6 +152,7 @@ int main() {
         int activeChapter = isRandomMode ? 1 : getChapterForLevel(currentLevel);
         ThemePalette theme = getThemeForChapter(activeChapter);
 
+        bool escHandled = false;
         // ====================================================================
         // HITUNG SCALE & SINKRONISASI MOUSE (Harus di atas sebelum render)
         // ====================================================================
@@ -187,9 +187,10 @@ int main() {
             moveTimer -= dt;
 
             // Pause dengan tombol P atau Escape
-            if (IsKeyPressed(KEY_P)) {
+            if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE)) {
                 playSfxMenu(audio);
                 state = GameState::PAUSED;
+                escHandled = true;
             }
 
             // [MATERI: Ekonomi Game (Consumable Buffs)]
@@ -366,12 +367,13 @@ int main() {
             int action = 0;
             int newSkin = player.activeSkinIndex;
             bool toggleAudio = false;
-            drawMenuScreen(assets, player.activeSkinIndex, player.coins, audio.muted, timeSec, action, newSkin, toggleAudio);
+            drawMenuScreen(assets, player.activeSkinIndex, player.ownedSkins, player.coins, audio.muted, timeSec, action, newSkin, toggleAudio);
             if (IsKeyPressed(KEY_S)) action = 4;
 
             if (newSkin != player.activeSkinIndex) {
                 player.activeSkinIndex = newSkin;
                 player.skinName = skinNames[newSkin];
+                savePlayerData(player);
                 playSfxMenu(audio);
             }
             if (toggleAudio) {
@@ -436,24 +438,24 @@ int main() {
                 static StoreSortMode storeSortMode = StoreSortMode::DEFAULT;
                 int buyChoice = -1;
                 bool closeStore = false;
-                drawStoreScreen(player, timeSec, storeSearchQuery, storeSortMode, buyChoice, closeStore);
+                drawStoreScreen(player, storeReturnState == GameState::MENU, timeSec, storeSearchQuery, storeSortMode, buyChoice, closeStore);
                 int boxPrice = 5 + (player.mysteryBoxBuyCount * 2);
 
                 int pBat = 6 + player.tierBattery * 4;
                 int pMot = 7 + player.tierMotor * 5;
                 int pCoin = 8 + player.tierCoinBonus * 5;
 
-                if (buyChoice == 0 && player.coins >= itemPrices[0]) {
+                if (storeReturnState != GameState::MENU && buyChoice == 0 && player.coins >= itemPrices[0]) {
                     player.coins -= itemPrices[0];
                     player.energy += 25;
                     playSfxCoin(audio);
                     statusMessage = "Berhasil membeli +25 mV!";
-                } else if (buyChoice == 1 && player.coins >= itemPrices[1]) {
+                } else if (storeReturnState != GameState::MENU && buyChoice == 1 && player.coins >= itemPrices[1]) {
                     player.coins -= itemPrices[1];
                     player.gateUnlocked = true;
                     playSfxLevelUp(audio);
                     statusMessage = "Kunci Gerbang [G] dibeli!";
-                } else if (buyChoice == 2 && player.coins >= itemPrices[2]) {
+                } else if (storeReturnState != GameState::MENU && buyChoice == 2 && player.coins >= itemPrices[2]) {
                     player.coins -= itemPrices[2];
                     player.godMode = true;
                     player.godModeTimer = 8.0f;
@@ -494,7 +496,7 @@ int main() {
                 } else if (buyChoice == 9 && player.coins >= boxPrice) {
                     player.coins -= boxPrice;
                     player.mysteryBoxBuyCount++;
-                    int roll = GetRandomValue(0, 3);
+                    int roll = GetRandomValue(0, (storeReturnState == GameState::MENU) ? 2 : 3);
                     if (roll == 0) {
                         player.stockBattery++;
                         statusMessage = "Mystery Box: Dapat +1 Battery Recharge!";
@@ -530,17 +532,19 @@ int main() {
                 if (buyChoice != -1) {
                     savePlayerData(player);
                 }
-                if (closeStore || IsKeyPressed(KEY_ESCAPE)) {
+                if (closeStore || (!escHandled && IsKeyPressed(KEY_ESCAPE))) {
                     playSfxMenu(audio);
                     savePlayerData(player);
                     state = storeReturnState;
+                    escHandled = true;
                 }
             } else if (state == GameState::PAUSED) {
                 bool resume = false, toMenu = false;
                 drawPauseOverlay(resume, toMenu);
-                if (resume) {
+                if (resume || (!escHandled && IsKeyPressed(KEY_ESCAPE))) {
                     playSfxMenu(audio);
                     state = GameState::PLAYING;
+                    escHandled = true;
                 } else if (toMenu) {
                     playSfxMenu(audio);
                     state = GameState::MENU;

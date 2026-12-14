@@ -229,7 +229,7 @@ void loadCampaignLevel(int levelIndex, int& startX, int& startY) {
             if (petaAktif[cy][cx] == targetChar) return true;
             for (int d = 0; d < 4; d++) {
                 int nx = cx + dirs[d][0], ny = cy + dirs[d][1];
-                if (nx > 0 && nx < KOLOM - 1 && ny > 0 && ny < BARIS - 1 && !visited[ny][nx] && petaAktif[ny][nx] != '#') {
+                if (nx >= 0 && nx < KOLOM && ny >= 0 && ny < BARIS && !visited[ny][nx] && petaAktif[ny][nx] != '#') {
                     if (blockGate && petaAktif[ny][nx] == 'G') continue;
                     visited[ny][nx] = true;
                     qx[tail] = nx; qy[tail] = ny; tail++;
