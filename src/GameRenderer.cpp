@@ -303,8 +303,8 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
     skinOut = selectedSkin;
     toggleAudioOut = false;
 
-    DrawText("PCB CIRCUIT RUNNER", 80, 60, 48, LIME);
-    DrawText("Edisi Multimedia Raylib - Penyelamatan Sistem Kontrol", 82, 118, 20, LIGHTGRAY);
+    DrawText("MAZE-VOLT", 80, 60, 48, LIME);
+    DrawText("Labirin Tegangan - Selamatkan Inti Processor", 82, 118, 20, LIGHTGRAY);
 
     // Identitas Pembuat (dipertahankan dari versi awal)
     DrawRectangleRounded({ 80, 160, 520, 110 }, 0.15f, 8, Fade(BLACK, 0.6f));
@@ -373,7 +373,7 @@ void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool i
     DrawRectangleRoundedLines({ 110, 120, SCREEN_WIDTH - 220.0f, 460 }, 0.08f, 8, isEnding ? GOLD : SKYBLUE);
 
     if (isEnding) {
-        DrawText("MISI SELESAI! SISTEM PCB STABIL!", 160, 160, 34, GOLD);
+        DrawText("MAZE-VOLT: SISTEM PCB STABIL!", 160, 160, 34, GOLD);
         DrawText(TextFormat("Skor Akhir: %d  |  Sisa Tegangan: %d mV", player.score, player.energy), 160, 220, 22, LIME);
         DrawText("Selamat! Paket elektron berhasil melewati seluruh sektor sirkuit\ndan menstabilkan Inti IC Processor tanpa korsleting fatal.", 160, 280, 20, WHITE);
     } else {

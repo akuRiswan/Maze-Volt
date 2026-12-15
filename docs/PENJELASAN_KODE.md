@@ -1,12 +1,21 @@
-# Penjelasan Kode & Penerapan Materi C++ — PCB Circuit Runner
+# Penjelasan Kode & Penerapan Materi C++ — Maze-Volt
 
-Dokumen ini merangkum struktur file, alur fungsi utama, serta penerapan konsep dasar C++ pada seluruh fitur terbaru di **PCB Circuit Runner (Raylib Edition)**.
+Dokumen ini merangkum struktur file, alur fungsi utama, serta penerapan konsep dasar C++ pada **Maze-Volt (Raylib Edition)**.
+
+## 1. Campaign, Energi, dan Ekonomi
+
+- Campaign memiliki 10 level dalam 3 babak: Level 1-3, 4-7, dan 8-10. Dialog babak baru hanya muncul saat memasuki Level 1, 4, dan 8.
+- Campaign dimulai dengan 120 mV. Energi tersisa setelah mencapai `[X]` dibawa ke level berikutnya; kapasitas maksimum mengikuti level dan upgrade baterai.
+- Jika energi habis, pilihan Retry memulai ulang level dengan 60 mV tanpa mengubah kapasitas maksimum baterai.
+- Setiap langkah mengurangi 1 mV. Kapasitor `[C]` memulihkan hingga 35 mV, dibatasi kapasitas maksimum; resistor `[R]` memberi damage tambahan sesuai level.
+- Koin dimulai dari 0. Hadiah level serta koin peta menjadi sumber belanja. Kunci Gerbang berharga 14 koin; Level 2 dan 7 tidak memiliki Terminal `[T]`, sehingga kunci harus dibeli di Store `[S]`.
+- Katalog dan transaksi memakai `getStoreItemPrice()` yang sama agar harga yang ditampilkan dan saldo yang dipotong konsisten.
 
 ---
 
-## 1. Struktur File (`src/`)
+## 2. Struktur File (`src/`)
 
-- **`src/GameTypes.h`**: Definisi konstanta grid (`BARIS`, `KOLOM`), `enum class GameState`, `struct Player`, `struct StoreItem`, `struct VisualAssets`, dan `struct LevelConfig`.
+- **`src/GameTypes.h`**: Definisi konstanta grid (`BARIS`, `KOLOM`), `enum class GameState`, `struct Player`, `struct StoreItem`, `struct Particle`, dan `struct LevelConfig`.
 - **`src/LevelData.h` & `src/LevelData.cpp`**: Menyimpan 10 level campaign, generator labirin acak (DFS Rekursif), validasi jalur dengan **BFS (Breadth-First Search)**, data katalog Store, fungsi **Linear Search** & **Bubble Sort**, serta **File I/O** (`savedata.txt` dan `highscore.txt`).
 - **`src/GameRenderer.h` & `src/GameRenderer.cpp`**: Mengelola pemuatan/pembuatan aset visual (`Texture2D` untuk 5 skin elektron di `assets/skins/`), rendering papan PCB, animasi karakter, HUD, dialog cerita 2 tahap, serta **Electro Store** (kotak pencarian berbasis fokus, tombol `[X]`, dan preview sprite/ikon komposit).
 - **`src/AudioSystem.h` & `src/AudioSystem.cpp`**: Pembangkitan otomatis efek suara `.wav` dan musik latar (`assets/audio/`).
@@ -14,18 +23,18 @@ Dokumen ini merangkum struktur file, alur fungsi utama, serta penerapan konsep d
 
 ---
 
-## 2. Alur Fungsi & Penerapan Materi C++
+## 3. Alur Fungsi & Penerapan Materi C++
 
 ### A. File I/O (`savedata.txt` & `highscore.txt`)
-- Menggunakan `<fstream>` (`std::ifstream` dan `std::ofstream`) di `LevelData.cpp` (`loadPlayerData`, `savePlayerData`, `loadHighScores`, `saveHighScore`).
+- Menggunakan `<fstream>` (`std::ifstream` dan `std::ofstream`) di `LevelData.cpp` (`loadPlayerData`, `savePlayerData`, `loadHighScores`, `saveHighScores`).
 - Menyimpan progres koin, upgrade permanen (`tierBattery`, `tierMotor`, `tierCoinBonus`), stok consumable, kepemilikan 5 skin, serta daftar skor tertinggi.
 
 ### B. Linear Search & Bubble Sort (Electro Store & High Score)
 - **Linear Search** (`linearSearchStore`): Melakukan pencarian kata kunci secara sekuensial (case-insensitive) pada array `StoreItem` berdasarkan `searchQuery` yang diketik pemain.
-- **Bubble Sort** (`sortStoreItems` & `saveHighScore`): Mengurutkan item Store berdasarkan harga termurah, termahal, atau abjad `A-Z`, serta mengurutkan Top 5 High Scores secara menurun.
+- **Bubble Sort** (`sortStoreItems` & `sortAndInsertHighScore`): Mengurutkan item Store berdasarkan harga termurah, termahal, atau abjad `A-Z`, serta mengurutkan Top 5 High Scores secara menurun.
 
 ### C. Validasi Peta dengan BFS (Breadth-First Search)
-- Menggunakan antrean (`std::queue`) dan array `visited` pada `LevelData.cpp` untuk memastikan setiap level atau labirin acak memiliki jalur valid dari posisi awal pemain (`@`) menuju pintu keluar (`X`).
+- Menggunakan antrean berbasis array (`qx`, `qy`) dan array `visited` pada `LevelData.cpp` untuk memeriksa jalur dari posisi awal pemain (`@`) menuju Terminal, Store, atau pintu keluar (`X`).
 
 ### D. Input Delayed Auto Shift (DAS) (`src/main.cpp`)
 - Menggunakan dua timer bertipe `float`: `moveDelayTimer` (`0.20f` detik) dan `moveRepeatTimer` (`0.09f` detik).

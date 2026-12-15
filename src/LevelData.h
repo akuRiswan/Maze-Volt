@@ -45,6 +45,7 @@ LevelConfig getLevelConfig(int levelIndex);
 
 // Mengisi katalog Store beserta harga tier upgrade & Mystery Circuit Box
 void getStoreCatalog(const Player& player, StoreItem outItems[], int& outCount);
+int getStoreItemPrice(const Player& player, int itemId);
 
 // [MATERI: Searching (Linear Search)]
 // Mencari item di Store berdasarkan kata kunci nama secara berurutan.

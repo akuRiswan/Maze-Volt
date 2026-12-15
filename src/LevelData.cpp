@@ -16,12 +16,12 @@ std::string skinNames[JUMLAH_SKIN] = {
     "Quantum Plasma",
     "Crimson Overclock"
 };
-int itemPrices[3] = { 3, 5, 8 }; // 0: +25mV (3 koin), 1: Kunci Gerbang (5 koin), 2: Shield 8s (8 koin)
+int itemPrices[3] = { 10, 14, 12 }; // Isi energi, kunci gerbang, shield sementara
 bool chapterCleared[JUMLAH_LEVEL] = { false, false, false, false, false, false, false, false, false, false };
 
 // ============================================================================
 // [MATERI: Array Multidimensi (2D Array)]
-// Peta 5 level campaign yang diwarisi dari versi konsol PCB Circuit Runner.
+// Peta 10 level campaign Maze-Volt.
 // Simbol: # = Dinding, P = Start, X = IC Processor (Finish), G = Gerbang,
 //         T = Terminal Search, S = Store, C = Kapasitor, R = Resistor, $ = Coin
 // ============================================================================
@@ -42,26 +42,26 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "#   C       $         G X",
         "#########################"
     },
-    // LEVEL 2: Dua Jalur Cabang & Store di Tengah
+    // LEVEL 2: Store wajib untuk membuka gerbang; terminal tidak tersedia
     {
         "#########################",
         "#P  #   $   #   C   $   #",
         "# # # ##### # ######### #",
         "# #   #   $ # #   S   # #",
         "# ##### ### # # ##### # #",
-        "#   $   #T#   #     #   #",
+        "#   $   # #   #     #   #",
         "####### # ######### #####",
-        "#   C   #     $     #   #",
+        "#   C   #  C  $     #   #",
         "# ####### ########### # #",
         "# #   R       $       # #",
         "# # ################# ###",
-        "#   $       C       # G X",
+        "#   $               # G X",
         "#########################"
     },
-    // LEVEL 3: Labirin Sirkuit Menengah
+    // LEVEL 3: Persimpangan sirkuit dengan kapasitor awal
     {
         "#########################",
-        "#P  $   R   #   C   $   #",
+        "#P  $ C R   #   C   $   #",
         "# ######### # ######### #",
         "# #   $     #     S   # #",
         "# # ######### ### # # # #",
@@ -90,7 +90,7 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "#   C       $       # G X",
         "#########################"
     },
-    // LEVEL 5: Tantangan Akhir Inti Processor
+    // LEVEL 5 (MEDIUM): Labirin Bus Data
     {
         "#########################",
         "#P  #   $   C   #   S   #",
@@ -122,20 +122,20 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "#   $   C   #   R   # G X",
         "#########################"
     },
-    // LEVEL 7 (MEDIUM): Sektor Induktor Bertegangan
+    // LEVEL 7 (MEDIUM): Store wajib untuk membuka gerbang; terminal tidak tersedia
     {
         "#########################",
-        "#P  R   $   #   C   R   #",
+        "#P  R   $   #       R   #",
         "# ######### # ######### #",
         "#   $   #   #   $   #   #",
         "####### # ##### # ### ###",
-        "#   C   #  T  S #   R   #",
+        "#   C   #     S #   R   #",
         "# ##### ####### # ##### #",
-        "# #   R   $   # #   C   #",
+        "# #   R  C$   # #       #",
         "# # ######### # # ##### #",
-        "# # $   R   #   #   $   #",
+        "# # $   RC  #   #   $   #",
         "# ######### #############",
-        "#   C   R   $   C     G X",
+        "#       R   $ C C     G X",
         "#########################"
     },
     // LEVEL 8 (HARD): Labirin Gerbang Logika
@@ -325,11 +325,11 @@ void generateRandomMaze(int& startX, int& startY) {
 
 // ============================================================================
 // [MATERI: Array Multidimensi (2D Array)]
-// Membaca seluruh sel peta pada setiap babak menggunakan nested loop untuk
-// mengisi tabel statistik chapterStats[3][4].
+// Membaca peta pembuka tiap babak menggunakan nested loop untuk
+// mengisi tabel statistik chapterStats[JUMLAH_CHAPTER][4].
 // ============================================================================
 void computeChapterStats() {
-    const int repLevel[JUMLAH_CHAPTER] = { 0, 2, 4 };
+    const int repLevel[JUMLAH_CHAPTER] = { 0, 3, 7 };
     for (int ch = 0; ch < JUMLAH_CHAPTER; ch++) {
         int lvl = repLevel[ch];
         int coins = 0, caps = 0, res = 0;
@@ -383,38 +383,38 @@ void sortAndInsertHighScore(int newScore) {
 }
 
 int getChapterForLevel(int levelIndex) {
-    if (levelIndex <= 2) return 0; // Level 1-3: Easy
-    if (levelIndex <= 6) return 1; // Level 4-7: Medium
-    return 2;                      // Level 8-10: Hard
+    if (levelIndex <= 2) return 0; // Babak 1: Level 1-3
+    if (levelIndex <= 6) return 1; // Babak 2: Level 4-7
+    return 2;                      // Babak 3: Level 8-10
 }
 
 StoryChapter getStoryChapter(int chapterIndex) {
     StoryChapter chapters[JUMLAH_CHAPTER] = {
         {
             1,
-            "BABAK 1: KORSLETING GERBANG DAYA",
-            "Sektor Power Supply - Level 1 - 3",
-            "Sistem kontrol PCB mengalami lonjakan tegangan!\n"
-            "Sebagai paket elektron, kumpulkan Koin [$] dan Kapasitor [C],\n"
-            "hindari Resistor [R], dan aktifkan Terminal [T] untuk membuka Gerbang [G].",
+            "BABAK 1: KALIBRASI TEGANGAN",
+            "Sektor Power Supply - Level 1-3",
+            "Jaga energi karena sisa tegangan dibawa ke level berikutnya.\n"
+            "Kumpulkan Koin [$], isi ulang lewat Kapasitor [C], dan hindari Resistor [R].\n"
+            "Di Level 2, sisihkan koin untuk membeli Kunci Gerbang di Store [S].",
             1
         },
         {
             2,
             "BABAK 2: LABIRIN BUS DATA",
-            "Sektor Jalur Data - Level 4 - 7",
-            "Arus data semakin padat dan hambatan resistor meningkat.\n"
-            "Gunakan Electro Store [S] untuk membeli Shield atau Kunci Gerbang\n"
-            "agar kamu bisa menembus jalur menuju inti prosesor!",
-            3
+            "Sektor Jalur Data - Level 4-7",
+            "Arus data semakin padat dan resistor makin berbahaya.\n"
+            "Atur koin untuk membeli bantuan seperlunya dan simpan energi.\n"
+            "Di Level 7, Terminal [T] tidak tersedia: beli Kunci Gerbang di Store [S].",
+            4
         },
         {
             3,
             "BABAK 3: INTI IC PROCESSOR",
-            "Sektor Final Core - Level 8 - 10",
+            "Sektor Final Core - Level 8-10",
             "Ini adalah sektor terakhir! Stabilkan inti IC Processor [X]\n"
-            "sebelum tegangan turun ke 0 mV. Seluruh sistem bergantung padamu!",
-            5
+            "sebelum tegangan turun ke 0 mV. Kapasitor [C] dan rute aman jadi kunci!",
+            8
         }
     };
 
@@ -484,20 +484,20 @@ void loadHighScores() {
 
 // ============================================================================
 // [MATERI: Array & Fungsi]
-// Skala kesulitan bertahap untuk 10 Level (Easy 1-3, Medium 4-7, Hard 8-10).
+// Kesulitan bertahap untuk 10 level (Easy 1-3, Medium 4-7, Hard 8-10).
 // ============================================================================
 LevelConfig getLevelConfig(int levelIndex) {
     static const LevelConfig configs[JUMLAH_LEVEL] = {
-        { 1,  "EASY",   120, 0.135f, 12, 100,  4 },
-        { 2,  "EASY",   120, 0.128f, 14, 220,  5 },
-        { 3,  "EASY",   120, 0.120f, 16, 350,  6 },
-        { 4,  "MEDIUM", 120, 0.112f, 18, 500,  8 },
-        { 5,  "MEDIUM", 120, 0.105f, 20, 680,  9 },
-        { 6,  "MEDIUM", 120, 0.098f, 22, 880,  10 },
-        { 7,  "MEDIUM", 120, 0.092f, 25, 1100, 12 },
-        { 8,  "HARD",   120, 0.086f, 28, 1350, 14 },
-        { 9,  "HARD",   120, 0.080f, 32, 1650, 16 },
-        { 10, "HARD",   120, 0.075f, 35, 2000, 20 }
+        { 1,  "EASY",   120, 0.135f, 12, 100, 12 },
+        { 2,  "EASY",   120, 0.128f, 14, 220,  9 },
+        { 3,  "EASY",   120, 0.120f, 16, 350, 10 },
+        { 4, "MEDIUM", 120, 0.112f, 18, 500, 12 },
+        { 5, "MEDIUM", 120, 0.105f, 20, 680, 14 },
+        { 6, "MEDIUM", 120, 0.098f, 22, 880, 16 },
+        { 7, "MEDIUM", 120, 0.092f, 25, 1100, 18 },
+        { 8, "HARD",   120, 0.086f, 28, 1350, 20 },
+        { 9, "HARD",   120, 0.080f, 32, 1650, 23 },
+        { 10, "HARD",  120, 0.075f, 35, 2000, 26 }
     };
     if (levelIndex < 0) levelIndex = 0;
     if (levelIndex >= JUMLAH_LEVEL) levelIndex = JUMLAH_LEVEL - 1;
@@ -510,30 +510,44 @@ LevelConfig getLevelConfig(int levelIndex) {
 // ============================================================================
 void getStoreCatalog(const Player& player, StoreItem outItems[], int& outCount) {
     outCount = JUMLAH_STORE_ITEM;
-    outItems[0] = { 0, "Tambah Tegangan +25 mV", "Isi energi langsung +25 mV", itemPrices[0], false };
-    outItems[1] = { 1, "Kunci Gerbang [G]", "Buka gerbang level saat ini", itemPrices[1], false };
-    outItems[2] = { 2, "Shield God-Mode 8 Detik", "Kebal penuh selama 8 detik", itemPrices[2], false };
+    outItems[0] = { 0, "Tambah Tegangan +25 mV", "Pulihkan energi hingga +25 mV", getStoreItemPrice(player, 0), false };
+    outItems[1] = { 1, "Kunci Gerbang [G]", "Buka gerbang level saat ini", getStoreItemPrice(player, 1), false };
+    outItems[2] = { 2, "Shield God-Mode 8 Detik", "Kebal penuh selama 8 detik", getStoreItemPrice(player, 2), false };
+    outItems[3] = { 3, TextFormat("Kapasitas Baterai (Lv.%d/5)", player.tierBattery), "Permanen: +25 mV max energi", getStoreItemPrice(player, 3), false };
+    outItems[4] = { 4, TextFormat("Efisiensi Motor (Lv.%d/5)", player.tierMotor), "Permanen: Gerak lebih cepat", getStoreItemPrice(player, 4), false };
+    outItems[5] = { 5, TextFormat("Bonus Koin (Lv.%d/5)", player.tierCoinBonus), "Permanen: +1 koin tiap level", getStoreItemPrice(player, 5), false };
 
-    int pBat = 6 + player.tierBattery * 4;
-    int pMot = 7 + player.tierMotor * 5;
-    int pCoin = 8 + player.tierCoinBonus * 5;
-    outItems[3] = { 3, TextFormat("Kapasitas Baterai (Lv.%d/5)", player.tierBattery), "Permanen: +25 mV max energi", pBat, false };
-    outItems[4] = { 4, TextFormat("Efisiensi Motor (Lv.%d/5)", player.tierMotor), "Permanen: Gerak lebih cepat", pMot, false };
-    outItems[5] = { 5, TextFormat("Bonus Koin (Lv.%d/5)", player.tierCoinBonus), "Permanen: +1 koin tiap level", pCoin, false };
+    outItems[6] = { 6, "Battery Recharge", "Pakai [1]: pulihkan hingga +35 mV", getStoreItemPrice(player, 6), true };
+    outItems[7] = { 7, "Overclock Shield", "Pakai [2]: Kebal 1x tabrakan", getStoreItemPrice(player, 7), true };
+    outItems[8] = { 8, "Volt Magnet", "Pakai [3]: Tarik koin 8 detik", getStoreItemPrice(player, 8), true };
+    outItems[9] = { 9, "Mystery Circuit Box", "Gacha buff acak (harga dinamis)", getStoreItemPrice(player, 9), true };
 
-    outItems[6] = { 6, "Battery Recharge", "Pakai [1]: +35 mV saat bermain", 4, true };
-    outItems[7] = { 7, "Overclock Shield", "Pakai [2]: Kebal 1x tabrakan", 6, true };
-    outItems[8] = { 8, "Volt Magnet", "Pakai [3]: Tarik koin 8 detik", 7, true };
-    int boxPrice = 5 + (player.mysteryBoxBuyCount * 2);
-    outItems[9] = { 9, "Mystery Circuit Box", "Gacha buff acak (harga dinamis)", boxPrice, true };
-
-    int skinPrices[4] = { 10, 15, 20, 25 };
     for (int s = 0; s < 4; s++) {
         int sIdx = s + 1;
         const char* desc = player.ownedSkins[sIdx]
             ? ((player.activeSkinIndex == sIdx) ? "Skin sedang AKTIF" : "Klik untuk EQUIP skin ini")
             : "Beli skin karakter permanen";
-        outItems[10 + s] = { 10 + s, TextFormat("Skin: %s", skinNames[sIdx].c_str()), desc, player.ownedSkins[sIdx] ? 0 : skinPrices[s], false };
+        outItems[10 + s] = { 10 + s, TextFormat("Skin: %s", skinNames[sIdx].c_str()), desc, getStoreItemPrice(player, 10 + s), false };
+    }
+}
+
+int getStoreItemPrice(const Player& player, int itemId) {
+    switch (itemId) {
+        case 0: return itemPrices[0];
+        case 1: return itemPrices[1];
+        case 2: return itemPrices[2];
+        case 3: return 22 + player.tierBattery * 10;
+        case 4: return 18 + player.tierMotor * 8;
+        case 5: return 24 + player.tierCoinBonus * 10;
+        case 6: return 12;
+        case 7: return 14;
+        case 8: return 10;
+        case 9: return 18 + player.mysteryBoxBuyCount * 5;
+        case 10: return player.ownedSkins[1] ? 0 : 50;
+        case 11: return player.ownedSkins[2] ? 0 : 70;
+        case 12: return player.ownedSkins[3] ? 0 : 90;
+        case 13: return player.ownedSkins[4] ? 0 : 110;
+        default: return 0;
     }
 }
 
@@ -618,7 +632,7 @@ void savePlayerData(const Player& player) {
 }
 
 void loadPlayerData(Player& player) {
-    player.coins = 50;
+    player.coins = 0;
     player.ownedSkins[0] = true;
     for (int i = 1; i < JUMLAH_SKIN; i++) player.ownedSkins[i] = false;
 
