@@ -12,6 +12,7 @@
    - Menjalankan logika sesuai `GameState` (`MENU`, `STORY_INTRO`, `PLAYING`, `CHAPTER_TRANSITION`, `STORE`, `PAUSED`, `GAME_OVER`, `ENDING`).
    - Campaign memiliki 3 babak (Level 1-3, 4-7, 8-10); energi sisa diteruskan ke level berikutnya, sedangkan Kapasitor `[C]` memulihkan hingga 35 mV dengan batas kapasitas.
    - Saat Game Over karena energi habis, Retry mengulang level dengan 60 mV.
+   - Efisiensi Motor mengurangi frekuensi konsumsi energi tanpa mengubah gerak satu petak; Bonus Koin menambah koin dari item `$`. HUD menjelaskan stok item dan menghitung mundur buff berdurasi.
    - Merender latar belakang dinamis, papan PCB, partikel, HUD, atau overlay UI di antara `BeginDrawing()` dan `EndDrawing()`.
 3. **Terminasi**:
    - Memanggil `unloadRendererAssets()`, `unloadAudioSystem()`, dan `CloseWindow()`.

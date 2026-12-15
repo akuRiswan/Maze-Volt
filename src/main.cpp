@@ -13,6 +13,12 @@ static void addEnergy(Player& player, int amount) {
     player.energy = std::min(player.maxEnergy, player.energy + amount);
 }
 
+static int addPickupCoins(Player& player) {
+    int amount = 1 + player.tierCoinBonus;
+    player.coins += amount;
+    return amount;
+}
+
 // ============================================================================
 // [MATERI: Fungsi]
 // Memunculkan efek partikel di posisi layar tertentu saat mengambil item
@@ -66,6 +72,7 @@ static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX
     if (resetAll) {
         player.score = 0;
         player.steps = 0;
+        player.motorStepCounter = 0;
         player.hasOneHitShield = false;
         player.totalPlayTime = 0.0;
     }
@@ -232,7 +239,7 @@ int main() {
                     for (int c = player.gridX - 3; c <= player.gridX + 3; c++) {
                         if (r >= 0 && r < BARIS && c >= 0 && c < KOLOM && petaAktif[r][c] == '$') {
                             petaAktif[r][c] = ' ';
-                            player.coins++;
+                            addPickupCoins(player);
                             player.score += 50;
                             playSfxCoin(audio);
                             float mx = static_cast<float>(MAP_OFFSET_X + c * TILE_SIZE + TILE_SIZE / 2);
@@ -305,17 +312,21 @@ int main() {
                             player.gridX = nx;
                             player.gridY = ny;
                             player.steps++;
-                            player.energy -= 1;
+                            player.motorStepCounter++;
+                            if (player.motorStepCounter >= player.tierMotor + 1) {
+                                player.energy--;
+                                player.motorStepCounter = 0;
+                            }
 
                             float px = static_cast<float>(MAP_OFFSET_X + nx * TILE_SIZE + TILE_SIZE / 2);
                             float py = static_cast<float>(MAP_OFFSET_Y + ny * TILE_SIZE + TILE_SIZE / 2);
 
                             // peroleh score, energi, dan efek partikel berdasarkan item yang diambil
                             if (target == '$') {
-                                player.coins++;
+                                int coinsGained = addPickupCoins(player);
                                 player.score += 50;
                                 petaAktif[ny][nx] = ' ';
-                                statusMessage = "Koin Energi +1 (+50 Skor)!";
+                                statusMessage = TextFormat("Koin Energi +%d (+50 Skor)!", coinsGained);
                                 playSfxCoin(audio);
                                 spawnParticles(particles, MAX_PARTICLES, px, py, GOLD, 14);
                             } else if (target == 'C') {
@@ -358,7 +369,7 @@ int main() {
                                 storeReturnState = GameState::PLAYING;
                                 state = GameState::STORE;
                             } else if (target == 'X') {
-                                int reward = (isRandomMode ? 5 : lvlCfg.coinReward) + player.tierCoinBonus;
+                                int reward = isRandomMode ? 5 : lvlCfg.coinReward;
                                 player.coins += reward;
                                 player.score += 200 + player.energy;
                                 savePlayerData(player);
@@ -517,13 +528,14 @@ int main() {
                 } else if (buyChoice == 4 && player.tierMotor < 5 && player.coins >= getStoreItemPrice(player, 4)) {
                     player.coins -= getStoreItemPrice(player, 4);
                     player.tierMotor++;
+                    player.motorStepCounter = 0;
                     playSfxLevelUp(audio);
-                    statusMessage = TextFormat("Efisiensi Motor Lv.%d!", player.tierMotor);
+                    statusMessage = TextFormat("Motor Lv.%d: 1 energi tiap %d langkah!", player.tierMotor, player.tierMotor + 1);
                 } else if (buyChoice == 5 && player.tierCoinBonus < 5 && player.coins >= getStoreItemPrice(player, 5)) {
                     player.coins -= getStoreItemPrice(player, 5);
                     player.tierCoinBonus++;
                     playSfxLevelUp(audio);
-                    statusMessage = TextFormat("Bonus Koin Lv.%d!", player.tierCoinBonus);
+                    statusMessage = TextFormat("Bonus Koin Lv.%d: +%d per koin!", player.tierCoinBonus, player.tierCoinBonus);
                 } else if (buyChoice == 6 && player.coins >= getStoreItemPrice(player, 6)) {
                     player.coins -= getStoreItemPrice(player, 6);
                     player.stockBattery++;

@@ -16,6 +16,8 @@ Energi awal campaign adalah **120 mV** dan sisa energi dibawa ke level berikutny
 
 Jika energi habis dan pemain memilih **Retry**, level dimulai ulang dengan **60 mV** (kapasitas maksimum tetap mengikuti upgrade baterai).
 
+Upgrade **Efisiensi Motor** tidak mengubah jarak gerak: karakter tetap bergerak satu petak tiap langkah, tetapi tiap tier membuat biaya 1 energi berlaku lebih jarang (Tier 1: 1 energi per 2 langkah). **Bonus Koin** menambah 1 koin untuk setiap tier setiap kali mengambil koin `[$]`, termasuk yang dikumpulkan Volt Magnet. HUD menampilkan jumlah stok item, level upgrade, serta countdown God Mode dan Magnet.
+
 ## Fitur Utama
 
 - **10 Level Campaign + Mode Labirin Acak (DFS Rekursif)**

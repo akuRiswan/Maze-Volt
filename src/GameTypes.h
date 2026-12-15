@@ -73,6 +73,7 @@ struct Player {
     int coins;
     int score;
     int steps;
+    int motorStepCounter;
     int activeSkinIndex;
     std::string skinName;
 
@@ -93,8 +94,8 @@ struct Player {
 
     // [MATERI: Tipe Data & Ekonomi Game (Tier Upgrade Permanen)]
     int tierBattery;        // Tier 0..5: +25 mV kapasitas baterai awal tiap level
-    int tierMotor;          // Tier 0..5: efisiensi gerak (mengurangi cooldown gerak)
-    int tierCoinBonus;      // Tier 0..5: +1 bonus koin tiap selesai level
+    int tierMotor;          // Tier 0..5: bayar 1 energi tiap tier + 1 langkah
+    int tierCoinBonus;      // Tier 0..5: +1 koin per tier tiap mengambil koin
     bool ownedSkins[JUMLAH_SKIN]; // Status kepemilikan skin
 };
 

@@ -7,7 +7,9 @@ Dokumen ini merangkum struktur file, alur fungsi utama, serta penerapan konsep d
 - Campaign memiliki 10 level dalam 3 babak: Level 1-3, 4-7, dan 8-10. Dialog babak baru hanya muncul saat memasuki Level 1, 4, dan 8.
 - Campaign dimulai dengan 120 mV. Energi tersisa setelah mencapai `[X]` dibawa ke level berikutnya; kapasitas maksimum mengikuti level dan upgrade baterai.
 - Jika energi habis, pilihan Retry memulai ulang level dengan 60 mV tanpa mengubah kapasitas maksimum baterai.
-- Setiap langkah mengurangi 1 mV. Kapasitor `[C]` memulihkan hingga 35 mV, dibatasi kapasitas maksimum; resistor `[R]` memberi damage tambahan sesuai level.
+- Tanpa upgrade motor, setiap langkah mengurangi 1 mV. Efisiensi Motor tier `n` mengurangi 1 mV setiap `n + 1` langkah tanpa mengubah gerak satu petak; Kapasitor `[C]` memulihkan hingga 35 mV dan resistor `[R]` memberi damage tambahan sesuai level.
+- Bonus Koin memberi `tierCoinBonus` koin ekstra setiap mengambil koin `[$]`, baik dengan menyentuhnya maupun lewat Volt Magnet. Hadiah penyelesaian level tetap terpisah.
+- HUD membedakan stok item dari buff aktif: stok memakai label `[1] Baterai`, `[2] Shield`, `[3] Magnet`; God Mode dan Magnet menampilkan sisa detik, sementara Overclock Shield menunjukkan sisa satu tabrakan.
 - Koin dimulai dari 0. Hadiah level serta koin peta menjadi sumber belanja. Kunci Gerbang berharga 14 koin; Level 2 dan 7 tidak memiliki Terminal `[T]`, sehingga kunci harus dibeli di Store `[S]`.
 - Katalog dan transaksi memakai `getStoreItemPrice()` yang sama agar harga yang ditampilkan dan saldo yang dipotong konsisten.
 
@@ -17,7 +19,7 @@ Dokumen ini merangkum struktur file, alur fungsi utama, serta penerapan konsep d
 
 - **`src/GameTypes.h`**: Definisi konstanta grid (`BARIS`, `KOLOM`), `enum class GameState`, `struct Player`, `struct StoreItem`, `struct Particle`, dan `struct LevelConfig`.
 - **`src/LevelData.h` & `src/LevelData.cpp`**: Menyimpan 10 level campaign, generator labirin acak (DFS Rekursif), validasi jalur dengan **BFS (Breadth-First Search)**, data katalog Store, fungsi **Linear Search** & **Bubble Sort**, serta **File I/O** (`savedata.txt` dan `highscore.txt`).
-- **`src/GameRenderer.h` & `src/GameRenderer.cpp`**: Mengelola pemuatan/pembuatan aset visual (`Texture2D` untuk 5 skin elektron di `assets/skins/`), rendering papan PCB, animasi karakter, HUD, dialog cerita 2 tahap, serta **Electro Store** (kotak pencarian berbasis fokus, tombol `[X]`, dan preview sprite/ikon komposit).
+- **`src/GameRenderer.h` & `src/GameRenderer.cpp`**: Mengelola pemuatan/pembuatan aset visual (`Texture2D` untuk 5 skin elektron di `assets/skins/`), rendering papan PCB, animasi karakter, HUD stok/upgrade/countdown buff, dialog cerita 2 tahap, serta **Electro Store** (kotak pencarian berbasis fokus, tombol `[X]`, dan preview sprite/ikon komposit).
 - **`src/AudioSystem.h` & `src/AudioSystem.cpp`**: Pembangkitan otomatis efek suara `.wav` dan musik latar (`assets/audio/`).
 - **`src/main.cpp`**: Game loop utama, state machine (`MENU`, `STORY_INTRO`, `PLAYING`, `STORE`, `PAUSED`, `GAME_OVER`, `CHAPTER_TRANSITION`, `ENDING`), input **Delayed Auto Shift (DAS)**, serta interaksi gameplay.
 

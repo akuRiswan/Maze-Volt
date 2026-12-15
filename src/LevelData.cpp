@@ -514,8 +514,11 @@ void getStoreCatalog(const Player& player, StoreItem outItems[], int& outCount) 
     outItems[1] = { 1, "Kunci Gerbang [G]", "Buka gerbang level saat ini", getStoreItemPrice(player, 1), false };
     outItems[2] = { 2, "Shield God-Mode 8 Detik", "Kebal penuh selama 8 detik", getStoreItemPrice(player, 2), false };
     outItems[3] = { 3, TextFormat("Kapasitas Baterai (Lv.%d/5)", player.tierBattery), "Permanen: +25 mV max energi", getStoreItemPrice(player, 3), false };
-    outItems[4] = { 4, TextFormat("Efisiensi Motor (Lv.%d/5)", player.tierMotor), "Permanen: Gerak lebih cepat", getStoreItemPrice(player, 4), false };
-    outItems[5] = { 5, TextFormat("Bonus Koin (Lv.%d/5)", player.tierCoinBonus), "Permanen: +1 koin tiap level", getStoreItemPrice(player, 5), false };
+    const char* motorDescription = player.tierMotor < 5
+        ? TextFormat("Hemat energi: -1 tiap %d langkah setelah upgrade", player.tierMotor + 2)
+        : "Tier maksimum";
+    outItems[4] = { 4, TextFormat("Efisiensi Motor (Lv.%d/5)", player.tierMotor), motorDescription, getStoreItemPrice(player, 4), false };
+    outItems[5] = { 5, TextFormat("Bonus Koin (Lv.%d/5)", player.tierCoinBonus), "Permanen: +1 koin ekstra per koin [$]", getStoreItemPrice(player, 5), false };
 
     outItems[6] = { 6, "Battery Recharge", "Pakai [1]: pulihkan hingga +35 mV", getStoreItemPrice(player, 6), true };
     outItems[7] = { 7, "Overclock Shield", "Pakai [2]: Kebal 1x tabrakan", getStoreItemPrice(player, 7), true };

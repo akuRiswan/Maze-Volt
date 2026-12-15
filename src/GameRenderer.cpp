@@ -258,8 +258,8 @@ void drawParticles(const Particle particles[], int maxCount) {
 }
 
 void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, const ThemePalette& theme, const std::string& statusMsg) {
-    DrawRectangleRounded({ 20, 15, SCREEN_WIDTH - 40.0f, 105 }, 0.15f, 8, Fade(BLACK, 0.65f));
-    DrawRectangleRoundedLines({ 20, 15, SCREEN_WIDTH - 40.0f, 105 }, 0.15f, 8, theme.accentColor);
+    DrawRectangleRounded({ 20, 15, SCREEN_WIDTH - 40.0f, 115 }, 0.15f, 8, Fade(BLACK, 0.65f));
+    DrawRectangleRoundedLines({ 20, 15, SCREEN_WIDTH - 40.0f, 115 }, 0.15f, 8, theme.accentColor);
 
     LevelConfig lvlCfg = getLevelConfig(currentLevel);
     const char* modeLabel = isRandomMode
@@ -286,12 +286,35 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     int rightX = energyX + 215;
     DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), rightX, 26, 20, GOLD);
     DrawText(TextFormat("Gerbang [G]: %s", player.gateUnlocked ? "TERBUKA" : "TERKUNCI"), rightX, 54, 18, player.gateUnlocked ? LIME : RED);
-    DrawText("WASD/Panah: Gerak | [1][2][3]: Item | P/ESC: Pause", 40, 86, 15, GRAY);
-    DrawText(TextFormat("Buff [1]Bat:%d [2]Shd:%d [3]Mag:%d%s%s",
-        player.stockBattery, player.stockShield, player.stockMagnet,
-        player.hasOneHitShield ? " [SHIELD ON]" : "",
-        (player.magnetTimer > 0.0f) ? TextFormat(" [MAGNET %.0fs]", player.magnetTimer) : ""),
-        540, 86, 15, SKYBLUE);
+    DrawText("GERAK: WASD/Panah | ITEM: [1] Baterai  [2] Shield  [3] Magnet | JEDA: P/ESC", 40, 83, 14, LIGHTGRAY);
+
+    Rectangle buffBar = { 36, 101, SCREEN_WIDTH - 72.0f, 24 };
+    DrawRectangleRounded(buffBar, 0.2f, 6, Color{ 16, 29, 39, 255 });
+    DrawRectangleRoundedLines(buffBar, 0.2f, 6, Fade(SKYBLUE, 0.55f));
+
+    DrawText(TextFormat("STOK: [1] Baterai %d | [2] Shield %d | [3] Magnet %d",
+        player.stockBattery, player.stockShield, player.stockMagnet), 44, 105, 14, WHITE);
+    DrawText(TextFormat("Motor Lv.%d | Bonus Koin Lv.%d", player.tierMotor, player.tierCoinBonus),
+        470, 106, 13, GOLD);
+
+    std::string activeBuffs = "AKTIF:";
+    bool hasActiveBuff = false;
+    if (player.godMode) {
+        activeBuffs += TextFormat(" God Mode %.1fs", player.godModeTimer);
+        hasActiveBuff = true;
+    }
+    if (player.hasOneHitShield) {
+        activeBuffs += " Shield 1x";
+        hasActiveBuff = true;
+    }
+    if (player.magnetTimer > 0.0f) {
+        activeBuffs += TextFormat(" Magnet %.1fs", player.magnetTimer);
+        hasActiveBuff = true;
+    }
+    if (!hasActiveBuff) activeBuffs += " -";
+    int activeBuffWidth = MeasureText(activeBuffs.c_str(), 12);
+    DrawText(activeBuffs.c_str(), SCREEN_WIDTH - 44 - activeBuffWidth, 107, 12,
+        hasActiveBuff ? SKYBLUE : LIGHTGRAY);
 
     if (!statusMsg.empty()) {
         DrawText(statusMsg.c_str(), 100, SCREEN_HEIGHT - 42, 18, YELLOW);
