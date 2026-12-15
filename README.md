@@ -20,8 +20,9 @@ Sistem kontrol utama pada papan PCB mengalami korsleting beruntun di 10 sektor s
 - **Visual Prosedural Raylib & Dukungan Tekstur** (`logo.jpg` / `hud.jpg` opsional)
 - **Animasi Halus Berbasis `GetFrameTime()`**: gerak interpolasi, lompat, partikel item/tabrakan, dan tombol hover/klik
 - **Sistem Audio Otomatis**: membangkitkan file `.wav` (`jump.wav`, `coin.wav`, `hit.wav`, `menu.wav`, `levelup.wav`, `bgm.wav`) secara otomatis di `assets/audio/` jika belum tersedia
-- **Electro Component Store** (tile `S` saat bermain, atau tombol `S` di menu) & **Terminal Linear Search** (`T`) untuk membuka Gerbang (`G`)
-- **Top 5 High Scores** dengan pengurutan _Bubble Sort_
+- **Electro Component Store** (tile `S` saat bermain, atau tombol `S` di menu) dengan **Search Bar berbasis fokus** (klik kotak untuk mengetik, tombol `[X]`, hapus tahan `Backspace`), **Sorting** (Default, Termurah, Termahal, A-Z), dan **Preview Sprite/Ikon** di setiap kartu item
+- **Kontrol Grid Presisi (DAS / Delayed Auto Shift)**: 1 ketukan (`Tap`) berpindah tepat 1 blok, sedangkan menahan tombol (`Hold`) meluncur mulus setelah jeda awal `0.20s`
+- **Top 5 High Scores** dengan pengurutan _Bubble Sort_ & penyimpanan permanen (`savedata.txt`, `highscore.txt`)
 
 ## Kontrol Permainan
 
@@ -38,7 +39,8 @@ game/
 ├── build.bat
 ├── README.md
 ├── docs/
-│   └── DOKUMENTASI_KODE_DAN_MATERI.md
+│   ├── DOKUMENTASI_KODE_DAN_MATERI.md
+│   └── PENJELASAN_KODE.md
 ├── include/          (Header Raylib)
 ├── lib/              (Library statis Raylib)
 └── src/

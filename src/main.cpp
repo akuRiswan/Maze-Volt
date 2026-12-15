@@ -136,11 +136,13 @@ int main() {
 
     int currentLevel = 0;
     bool isRandomMode = false;
-    float moveTimer = 0.0f;
+    float moveDelayTimer = 0.0f;
+    float moveRepeatTimer = 0.0f;
     float storyTypeTimer = 0.0f;
     int storyVisibleChars = 0;
     std::string statusMessage = "";
     std::string storeSearchQuery = "";
+    bool isSearchFocused = false;
     StoreSortMode storeSortMode = StoreSortMode::DEFAULT;
 
     bool exitGame = false; // Tambahan: variabel untuk keluar game dengan aman
@@ -186,7 +188,6 @@ int main() {
             }
         } else if (state == GameState::PLAYING) {
             updatePlayerPhysics(player, config, dt);
-            moveTimer -= dt;
 
             // Pause dengan tombol P atau Escape
             if (IsKeyPressed(KEY_P) || IsKeyPressed(KEY_ESCAPE)) {
@@ -240,22 +241,51 @@ int main() {
 
             // ================================================================
             // [MATERI: Operator dan Identifier]
-            // Operator logika (&&, ||, !) dan relasional (>=, <, !=) untuk
-            // mengecek input arah WASD/Panah dan batas grid peta.
+            // Sistem Delayed Auto Shift (DAS): Tap = tepat 1 blok, Hold = jalan mulus.
             // ================================================================
             int dx = 0, dy = 0;
-            if (moveTimer <= 0.0f) {
-                if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) dy = -1;
-                else if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) dy = 1;
-                else if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) dx = -1;
-                else if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) dx = 1;
+            bool upPressed    = IsKeyPressed(KEY_W) || IsKeyPressed(KEY_UP);
+            bool downPressed  = IsKeyPressed(KEY_S) || IsKeyPressed(KEY_DOWN);
+            bool leftPressed  = IsKeyPressed(KEY_A) || IsKeyPressed(KEY_LEFT);
+            bool rightPressed = IsKeyPressed(KEY_D) || IsKeyPressed(KEY_RIGHT);
 
-                if (dx != 0 || dy != 0) {
+            bool upDown    = IsKeyDown(KEY_W) || IsKeyDown(KEY_UP);
+            bool downDown  = IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN);
+            bool leftDown  = IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT);
+            bool rightDown = IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT);
+
+            bool anyPressed = upPressed || downPressed || leftPressed || rightPressed;
+            bool anyDown    = upDown || downDown || leftDown || rightDown;
+
+            if (anyPressed) {
+                if (upPressed) dy = -1;
+                else if (downPressed) dy = 1;
+                else if (leftPressed) dx = -1;
+                else if (rightPressed) dx = 1;
+                moveDelayTimer = 0.20f;
+                moveRepeatTimer = 0.0f;
+            } else if (anyDown) {
+                if (moveDelayTimer > 0.0f) {
+                    moveDelayTimer -= dt;
+                } else {
+                    moveRepeatTimer -= dt;
+                    if (moveRepeatTimer <= 0.0f) {
+                        if (upDown) dy = -1;
+                        else if (downDown) dy = 1;
+                        else if (leftDown) dx = -1;
+                        else if (rightDown) dx = 1;
+                        moveRepeatTimer = 0.09f;
+                    }
+                }
+            } else {
+                moveDelayTimer = 0.0f;
+                moveRepeatTimer = 0.0f;
+            }
+
+            if (dx != 0 || dy != 0) {
+                {
                     int nx = player.gridX + dx;
                     int ny = player.gridY + dy;
-                    float baseCd = isRandomMode ? config.moveCooldown : lvlCfg.moveCooldown;
-                    moveTimer = baseCd - (player.tierMotor * 0.008f);
-                    if (moveTimer < 0.05f) moveTimer = 0.05f;
 
                     if (nx >= 0 && nx < KOLOM && ny >= 0 && ny < BARIS) {
                         char target = petaAktif[ny][nx];
@@ -317,6 +347,7 @@ int main() {
                             } else if (target == 'S') {
                                 playSfxMenu(audio);
                                 storeSearchQuery.clear();
+                                isSearchFocused = false;
                                 while (GetCharPressed() > 0) {}
                                 storeReturnState = GameState::PLAYING;
                                 state = GameState::STORE;
@@ -415,6 +446,7 @@ int main() {
             } else if (action == 4) {
                 playSfxMenu(audio);
                 storeSearchQuery.clear();
+                isSearchFocused = false;
                 while (GetCharPressed() > 0) {}
                 storeReturnState = GameState::MENU;
                 state = GameState::STORE;
@@ -445,7 +477,7 @@ int main() {
             if (state == GameState::STORE) {
                 int buyChoice = -1;
                 bool closeStore = false;
-                drawStoreScreen(player, storeReturnState == GameState::MENU, timeSec, storeSearchQuery, storeSortMode, buyChoice, closeStore);
+                drawStoreScreen(player, assets, storeReturnState == GameState::MENU, timeSec, storeSearchQuery, isSearchFocused, storeSortMode, buyChoice, closeStore);
                 int boxPrice = 5 + (player.mysteryBoxBuyCount * 2);
 
                 int pBat = 6 + player.tierBattery * 4;

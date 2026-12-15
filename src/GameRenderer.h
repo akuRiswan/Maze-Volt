@@ -40,7 +40,7 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
 void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool isEnding, const Player& player, float timeSec, bool& nextClicked);
 
 // Menggambar layar Toko Komponen (Electro Store) dengan Searching & Sorting
-void drawStoreScreen(const Player& player, bool fromMenu, float timeSec, std::string& searchQuery, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut);
+void drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut);
 
 // Menggambar overlay Pause & Game Over
 void drawPauseOverlay(bool& resumeOut, bool& menuOut);

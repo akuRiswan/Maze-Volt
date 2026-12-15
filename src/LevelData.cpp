@@ -70,8 +70,8 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "#   #    R              #",
         "######### ############# #",
         "#   $         C     $   #",
-        "# ##### ############### #",
-        "#   C       $       # G X",
+        "# ##### #################",
+        "#   C       $         G X",
         "#########################"
     },
     // LEVEL 4: Jalur Padat dengan Banyak Koin & Kapasitor

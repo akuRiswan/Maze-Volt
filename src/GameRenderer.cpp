@@ -393,31 +393,166 @@ void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool i
     DrawText(hint, SCREEN_WIDTH / 2 - MeasureText(hint, 16) / 2, 542, 16, LIGHTGRAY);
 }
 
-void drawStoreScreen(const Player& player, bool fromMenu, float timeSec, std::string& searchQuery, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
+static void drawStoreItemPreview(const StoreItem& it, const RendererAssets& assets, float x, float y, float size, float timeSec) {
+    Rectangle box = { x, y, size, size };
+    DrawRectangleRounded(box, 0.2f, 6, Color{ 14, 20, 28, 255 });
+    DrawRectangleRoundedLines(box, 0.2f, 6, Color{ 50, 72, 94, 255 });
+
+    float cx = x + size * 0.5f;
+    float cy = y + size * 0.5f;
+
+    if (it.id >= 10 && it.id < 10 + JUMLAH_SKIN) {
+        int sIdx = it.id - 10;
+        if (assets.hasSkinTex[sIdx]) {
+            Texture2D tex = assets.skinTex[sIdx];
+            float pulse = 1.0f + 0.06f * sinf(timeSec * 5.0f + sIdx);
+            float drawSz = (size - 12.0f) * pulse;
+            Rectangle src = { 0, 0, static_cast<float>(tex.width), static_cast<float>(tex.height) };
+            Rectangle dst = { cx - drawSz * 0.5f, cy - drawSz * 0.5f, drawSz, drawSz };
+            DrawTexturePro(tex, src, dst, { 0, 0 }, 0.0f, WHITE);
+        } else {
+            Color skinCols[JUMLAH_SKIN] = { SKYBLUE, GOLD, MAGENTA, VIOLET, RED };
+            DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 18.0f, skinCols[sIdx % JUMLAH_SKIN]);
+        }
+        return;
+    }
+
+    switch (it.id) {
+        case 0: // +25 mV
+            DrawRectangleRounded({ cx - 12, cy - 16, 24, 34 }, 0.2f, 4, DARKGREEN);
+            DrawRectangle(static_cast<int>(cx - 6), static_cast<int>(cy - 21), 12, 5, LIGHTGRAY);
+            DrawRectangle(static_cast<int>(cx - 8), static_cast<int>(cy - 10), 16, 22, LIME);
+            DrawText("+", static_cast<int>(cx - 5), static_cast<int>(cy - 8), 18, DARKGREEN);
+            break;
+        case 1: // Kunci Gerbang [G]
+            DrawCircleLines(static_cast<int>(cx - 8), static_cast<int>(cy), 9.0f, GOLD);
+            DrawRectangle(static_cast<int>(cx), static_cast<int>(cy - 3), 18, 6, GOLD);
+            DrawRectangle(static_cast<int>(cx + 12), static_cast<int>(cy + 3), 4, 6, GOLD);
+            break;
+        case 2: // Shield God-Mode
+            DrawPoly({ cx, cy }, 6, 20.0f, 0.0f, Fade(MAGENTA, 0.35f));
+            DrawPolyLines({ cx, cy }, 6, 20.0f, 0.0f, MAGENTA);
+            DrawText("G", static_cast<int>(cx - 6), static_cast<int>(cy - 9), 18, WHITE);
+            break;
+        case 3: // Upgrade Baterai (bertingkat)
+            DrawRectangleRoundedLines({ cx - 14, cy - 18, 28, 36 }, 0.15f, 4, LIME);
+            DrawRectangle(static_cast<int>(cx - 6), static_cast<int>(cy - 22), 12, 4, LIME);
+            DrawRectangle(static_cast<int>(cx - 10), static_cast<int>(cy + 6), 20, 8, LIME);
+            DrawRectangle(static_cast<int>(cx - 10), static_cast<int>(cy - 4), 20, 8, GREEN);
+            DrawRectangle(static_cast<int>(cx - 10), static_cast<int>(cy - 14), 20, 8, YELLOW);
+            break;
+        case 4: // Upgrade Efisiensi Motor (petir)
+            DrawCircleLines(static_cast<int>(cx), static_cast<int>(cy), 20.0f, SKYBLUE);
+            DrawTriangle({ cx + 2, cy - 16 }, { cx - 10, cy + 2 }, { cx + 1, cy + 2 }, GOLD);
+            DrawTriangle({ cx - 1, cy - 2 }, { cx + 10, cy - 2 }, { cx - 2, cy + 16 }, GOLD);
+            break;
+        case 5: // Upgrade Bonus Koin (koin bertumpuk)
+            DrawEllipse(static_cast<int>(cx), static_cast<int>(cy + 10), 16, 7, ORANGE);
+            DrawEllipse(static_cast<int>(cx), static_cast<int>(cy + 2), 16, 7, GOLD);
+            DrawEllipse(static_cast<int>(cx), static_cast<int>(cy - 6), 16, 7, YELLOW);
+            DrawText("$", static_cast<int>(cx - 5), static_cast<int>(cy - 15), 16, ORANGE);
+            break;
+        case 6: // Kapsul Battery Recharge
+            DrawRectangleRounded({ cx - 16, cy - 10, 32, 20 }, 0.8f, 8, SKYBLUE);
+            DrawRectangleRounded({ cx - 16, cy - 10, 16, 20 }, 0.8f, 8, GREEN);
+            DrawRectangleRoundedLines({ cx - 16, cy - 10, 32, 20 }, 0.8f, 8, WHITE);
+            break;
+        case 7: // Perisai Overclock Shield
+            DrawPoly({ cx, cy }, 6, 20.0f, 30.0f, Fade(SKYBLUE, 0.3f));
+            DrawPolyLines({ cx, cy }, 6, 20.0f, 30.0f, SKYBLUE);
+            DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 7.0f, WHITE);
+            break;
+        case 8: // Volt Magnet
+            DrawCircleLines(static_cast<int>(cx), static_cast<int>(cy + 2), 15.0f, RED);
+            DrawRectangle(static_cast<int>(cx - 17), static_cast<int>(cy - 14), 8, 16, RED);
+            DrawRectangle(static_cast<int>(cx + 9), static_cast<int>(cy - 14), 8, 16, RED);
+            DrawRectangle(static_cast<int>(cx - 17), static_cast<int>(cy - 14), 8, 5, LIGHTGRAY);
+            DrawRectangle(static_cast<int>(cx + 9), static_cast<int>(cy - 14), 8, 5, LIGHTGRAY);
+            break;
+        case 9: // Mystery Box
+        default:
+            DrawRectangleRounded({ cx - 18, cy - 18, 36, 36 }, 0.2f, 4, Color{ 90, 40, 140, 255 });
+            DrawRectangleRoundedLines({ cx - 18, cy - 18, 36, 36 }, 0.2f, 4, GOLD);
+            DrawText("?", static_cast<int>(cx - 7), static_cast<int>(cy - 12), 26, GOLD);
+            break;
+    }
+}
+
+void drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
     (void)timeSec;
     buyChoiceOut = -1;
     closeOut = false;
 
     static float storeScrollY = 0.0f;
-
-    // Input ketik langsung untuk Linear Search
-    int key = GetCharPressed();
-    while (key > 0) {
-        if ((key >= 32) && (key <= 125) && searchQuery.length() < 24) {
-            searchQuery += static_cast<char>(key);
-            storeScrollY = 0.0f;
-        }
-        key = GetCharPressed();
-    }
-    if (IsKeyPressed(KEY_BACKSPACE) && !searchQuery.empty()) {
-        searchQuery.pop_back();
-        storeScrollY = 0.0f;
-    }
+    static float backspaceDelayTimer = 0.0f;
+    static float backspaceRepeatTimer = 0.0f;
 
     float panelW = 940.0f;
     float panelH = 630.0f;
     float panelX = (SCREEN_WIDTH - panelW) * 0.5f;
     float panelY = (SCREEN_HEIGHT - panelH) * 0.5f;
+    float row2Y = panelY + 72;
+
+    Rectangle searchBoxRect = { panelX + 28, row2Y, 410, 38 };
+    Rectangle clearBtnRect  = { searchBoxRect.x + searchBoxRect.width - 34, searchBoxRect.y + 4, 28, 30 };
+
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        Vector2 mp = GetMousePosition();
+        if (!searchQuery.empty() && CheckCollisionPointRec(mp, clearBtnRect)) {
+            searchQuery.clear();
+            storeScrollY = 0.0f;
+            isSearchFocused = true;
+        } else if (CheckCollisionPointRec(mp, searchBoxRect)) {
+            isSearchFocused = true;
+        } else {
+            isSearchFocused = false;
+        }
+    }
+
+    if (isSearchFocused) {
+        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_ESCAPE)) {
+            isSearchFocused = false;
+        } else {
+            int key = GetCharPressed();
+            while (key > 0) {
+                if ((key >= 32) && (key <= 125) && searchQuery.length() < 24) {
+                    searchQuery += static_cast<char>(key);
+                    storeScrollY = 0.0f;
+                }
+                key = GetCharPressed();
+            }
+
+            float dt = GetFrameTime();
+            if (IsKeyPressed(KEY_BACKSPACE)) {
+                if (!searchQuery.empty()) {
+                    searchQuery.pop_back();
+                    storeScrollY = 0.0f;
+                }
+                backspaceDelayTimer = 0.30f;
+                backspaceRepeatTimer = 0.0f;
+            } else if (IsKeyDown(KEY_BACKSPACE)) {
+                if (backspaceDelayTimer > 0.0f) {
+                    backspaceDelayTimer -= dt;
+                } else {
+                    backspaceRepeatTimer -= dt;
+                    if (backspaceRepeatTimer <= 0.0f) {
+                        if (!searchQuery.empty()) {
+                            searchQuery.pop_back();
+                            storeScrollY = 0.0f;
+                        }
+                        backspaceRepeatTimer = 0.05f;
+                    }
+                }
+            } else {
+                backspaceDelayTimer = 0.0f;
+                backspaceRepeatTimer = 0.0f;
+            }
+        }
+    } else {
+        while (GetCharPressed() > 0) {}
+        backspaceDelayTimer = 0.0f;
+        backspaceRepeatTimer = 0.0f;
+    }
 
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.82f));
     DrawRectangleRounded({ panelX, panelY, panelW, panelH }, 0.05f, 8, Color{ 16, 24, 34, 255 });
@@ -434,10 +569,19 @@ void drawStoreScreen(const Player& player, bool fromMenu, float timeSec, std::st
     if (bClose) closeOut = true;
 
     // Baris Kedua: Search di kiri + 4 Tombol Sortir sejajar rapi di kanan
-    float row2Y = panelY + 72;
-    DrawRectangleRounded({ panelX + 28, row2Y, 410, 38 }, 0.2f, 6, Color{ 28, 40, 52, 255 });
-    DrawRectangleRoundedLines({ panelX + 28, row2Y, 410, 38 }, 0.2f, 6, SKYBLUE);
-    DrawText(TextFormat("Cari: %s_", searchQuery.c_str()), static_cast<int>(panelX + 42), static_cast<int>(row2Y + 9), 18, searchQuery.empty() ? GRAY : WHITE);
+    DrawRectangleRounded(searchBoxRect, 0.2f, 6, isSearchFocused ? Color{ 32, 48, 64, 255 } : Color{ 28, 40, 52, 255 });
+    DrawRectangleRoundedLines(searchBoxRect, 0.2f, 6, isSearchFocused ? GOLD : SKYBLUE);
+    if (searchQuery.empty() && !isSearchFocused) {
+        DrawText("Klik untuk cari item...", static_cast<int>(searchBoxRect.x + 14), static_cast<int>(row2Y + 9), 18, GRAY);
+    } else {
+        const char* cursor = isSearchFocused ? "_" : "";
+        DrawText(TextFormat("Cari: %s%s", searchQuery.c_str(), cursor), static_cast<int>(searchBoxRect.x + 14), static_cast<int>(row2Y + 9), 18, WHITE);
+    }
+    if (!searchQuery.empty()) {
+        bool hoverClear = CheckCollisionPointRec(GetMousePosition(), clearBtnRect);
+        DrawRectangleRounded(clearBtnRect, 0.25f, 4, hoverClear ? RED : MAROON);
+        DrawText("X", static_cast<int>(clearBtnRect.x + 8), static_cast<int>(clearBtnRect.y + 6), 18, WHITE);
+    }
 
     bool sDef = false, sAsc = false, sDesc = false, sName = false;
     float sortX = panelX + 455;
@@ -498,16 +642,21 @@ void drawStoreScreen(const Player& player, bool fromMenu, float timeSec, std::st
             DrawRectangleRounded(cardRect, 0.12f, 6, bgCol);
             DrawRectangleRoundedLines(cardRect, 0.12f, 6, hover ? GOLD : DARKGRAY);
 
+            // Preview ikon/sprite di sisi kiri kartu
+            drawStoreItemPreview(it, assets, cx + 10, cy + 20, 64.0f, timeSec);
+
+            float textX = cx + 84.0f;
+
             // Badge kategori
-            DrawRectangleRounded({ cx + 12, cy + 10, 105, 22 }, 0.3f, 4, Fade(badgeCol, 0.25f));
-            DrawText(badgeTxt, static_cast<int>(cx + 20), static_cast<int>(cy + 14), 13, badgeCol);
+            DrawRectangleRounded({ textX, cy + 10, 105, 22 }, 0.3f, 4, Fade(badgeCol, 0.25f));
+            DrawText(badgeTxt, static_cast<int>(textX + 8), static_cast<int>(cy + 14), 13, badgeCol);
 
             // Harga di kanan atas kartu
             DrawText(TextFormat("%d Koin", it.price), static_cast<int>(cx + cardW - 92), static_cast<int>(cy + 12), 18, GOLD);
 
             // Nama & Deskripsi
-            DrawText(it.name.c_str(), static_cast<int>(cx + 12), static_cast<int>(cy + 40), 18, WHITE);
-            DrawText(it.description.c_str(), static_cast<int>(cx + 12), static_cast<int>(cy + 65), 14, LIGHTGRAY);
+            DrawText(it.name.c_str(), static_cast<int>(textX), static_cast<int>(cy + 40), 17, WHITE);
+            DrawText(it.description.c_str(), static_cast<int>(textX), static_cast<int>(cy + 65), 13, LIGHTGRAY);
 
             // Stok / Tier di kanan bawah kartu
             if (unavailable) DrawText("Tidak tersedia", static_cast<int>(cx + cardW - 115), static_cast<int>(cy + 74), 14, RED);
