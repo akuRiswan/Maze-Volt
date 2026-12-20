@@ -97,6 +97,12 @@ struct Player {
     // Preferensi Mode Acak: Idle Drain ON/OFF (default OFF), disimpan ke savedata
     bool randomModeIdleDrain;
 
+    // Ringkasan Game Over
+    std::string gameOverReason;
+    int gameOverLevel;
+    int gameOverRank;
+    bool gameOverRandom;
+
     // [MATERI: Tipe Data & Ekonomi Game (Consumable Buffs)]
     int stockBattery;       // Stok Battery Recharge (+35 mV)
     int stockShield;        // Stok Overclock Shield (kebal 1x tabrakan)

@@ -94,7 +94,25 @@ bool drawUiButton(Rectangle rect, const char* text, Color baseColor, Color hover
     Vector2 mouse = GetMousePosition();
     bool hovered = CheckCollisionPointRec(mouse, rect);
     bool pressed = hovered && IsMouseButtonDown(MOUSE_LEFT_BUTTON);
-    clickedOut = hovered && IsMouseButtonReleased(MOUSE_LEFT_BUTTON);
+
+    static bool mouseArmed = false;
+    static Rectangle armedRect = { 0, 0, 0, 0 };
+    static double pressStamp = -1.0;
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        double now = GetTime();
+        if (now != pressStamp) {
+            pressStamp = now;
+            mouseArmed = false;
+            armedRect = { 0, 0, 0, 0 };
+        }
+        if (hovered) {
+            mouseArmed = true;
+            armedRect = rect;
+        }
+    }
+    bool sameRect = (armedRect.x == rect.x && armedRect.y == rect.y &&
+                     armedRect.width == rect.width && armedRect.height == rect.height);
+    clickedOut = IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && hovered && mouseArmed && sameRect;
 
     // Animasi skala ringan saat hover/klik
     Rectangle drawRect = rect;
@@ -265,7 +283,7 @@ void drawParticles(const Particle particles[], int maxCount) {
     }
 }
 
-void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, bool randomModeIdleDrain, const ThemePalette& theme, const std::string& statusMsg) {
+void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, bool randomModeIdleDrain, const ThemePalette& theme, const std::string& statusMsg, float statusAlpha) {
     DrawRectangleRounded({ 20, 15, SCREEN_WIDTH - 40.0f, 115 }, 0.15f, 8, Fade(BLACK, 0.65f));
     DrawRectangleRoundedLines({ 20, 15, SCREEN_WIDTH - 40.0f, 115 }, 0.15f, 8, theme.accentColor);
 
@@ -361,12 +379,12 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     DrawText(activeBuffs.c_str(), SCREEN_WIDTH - 44 - activeBuffWidth, 107, 12,
         hasActiveBuff ? SKYBLUE : LIGHTGRAY);
 
-    if (!statusMsg.empty()) {
-        DrawText(statusMsg.c_str(), 100, SCREEN_HEIGHT - 42, 18, YELLOW);
+    if (!statusMsg.empty() && statusAlpha > 0.0f) {
+        DrawText(statusMsg.c_str(), 100, SCREEN_HEIGHT - 42, 18, Fade(YELLOW, statusAlpha));
     }
 }
 
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int selectedIndex, int& actionOut, int& skinOut, bool& toggleAudioOut) {
     actionOut = 0;
     skinOut = selectedSkin;
     toggleAudioOut = false;
@@ -429,6 +447,18 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
     if (c4) toggleAudioOut = true;
     if (c5) actionOut = 3;
 
+    // Indikator navigasi keyboard menu utama
+    Rectangle focusRect = { 80, 300, 320, 48 };
+    if (selectedIndex == 1) focusRect = { 80, 358, 320, 48 };
+    else if (selectedIndex == 2) focusRect = { 412, 358, 228, 48 };
+    else if (selectedIndex == 3) focusRect = { 80, 416, 320, 48 };
+    else if (selectedIndex == 4) focusRect = { 80, 474, 320, 44 };
+    else if (selectedIndex == 5) focusRect = { 80, 528, 320, 44 };
+    else if (selectedIndex == 6) focusRect = { 80, 582, 320, 44 };
+    DrawRectangleLines(static_cast<int>(focusRect.x - 3), static_cast<int>(focusRect.y - 3),
+        static_cast<int>(focusRect.width + 6), static_cast<int>(focusRect.height + 6), YELLOW);
+    DrawText("PANAH ATAS/BAWAH: Pilih | ENTER: Konfirmasi | ESC: Keluar", 80, 642, 14, LIGHTGRAY);
+
     // Papan High Score (Array 1D highScores[5])
     DrawRectangleRounded({ 660, 310, 360, 312 }, 0.1f, 8, Fade(BLACK, 0.65f));
     DrawRectangleRoundedLines({ 660, 310, 360, 312 }, 0.1f, 8, GOLD);
@@ -445,8 +475,9 @@ void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool i
 
     if (isEnding) {
         DrawText("MAZE-VOLT: SISTEM PCB STABIL!", 160, 160, 34, GOLD);
-        DrawText(TextFormat("Skor Akhir: %d  |  Sisa Tegangan: %d mV", player.score, player.energy), 160, 220, 22, LIME);
-        DrawText("Selamat! Paket elektron berhasil melewati seluruh sektor sirkuit\ndan menstabilkan Inti IC Processor tanpa korsleting fatal.", 160, 280, 20, WHITE);
+        DrawText(TextFormat("Skor Akhir: %d  |  Sisa Tegangan: %d mV", player.score, player.energy), 160, 212, 22, LIME);
+        DrawText(TextFormat("Langkah: %d  |  Waktu Bermain: %.1f detik", player.steps, player.totalPlayTime), 160, 246, 20, WHITE);
+        DrawText("Selamat! Paket elektron berhasil melewati seluruh sektor sirkuit\ndan menstabilkan Inti IC Processor tanpa korsleting fatal.", 160, 300, 20, WHITE);
     } else {
         DrawText(chapter.title.c_str(), 150, 155, 30, YELLOW);
         DrawText(chapter.subtitle.c_str(), 150, 198, 20, SKYBLUE);
@@ -549,13 +580,14 @@ static void drawStoreItemPreview(const StoreItem& it, const RendererAssets& asse
     }
 }
 
-bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
+bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut, bool resetScroll) {
     (void)timeSec;
     buyChoiceOut = -1;
     closeOut = false;
     bool escUsed = false;
 
     static float storeScrollY = 0.0f;
+    if (resetScroll) storeScrollY = 0.0f;
     static float backspaceDelayTimer = 0.0f;
     static float backspaceRepeatTimer = 0.0f;
 
@@ -708,6 +740,10 @@ bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fr
             bool isUpgrade = (it.id >= 3 && it.id <= 5);
             Color badgeCol = isUpgrade ? PURPLE : (it.isConsumable ? SKYBLUE : GREEN);
             const char* badgeTxt = isUpgrade ? "UPGRADE" : (it.isConsumable ? "CONSUMABLE" : "INSTANT");
+            bool isMaxTier = (it.id == 3 && player.tierBattery >= 5) ||
+                             (it.id == 4 && player.tierMotor >= 5) ||
+                             (it.id == 5 && player.tierCoinBonus >= 5);
+            bool energyBlocked = (it.id == 0 && player.energy >= player.maxEnergy);
 
             bool unavailable = (fromMenu && it.id >= 0 && it.id <= 2);
             Rectangle cardRect = { cx, cy, cardW, cardH };
@@ -726,8 +762,19 @@ bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fr
             DrawRectangleRounded({ textX, cy + 10, 105, 22 }, 0.3f, 4, Fade(badgeCol, 0.25f));
             DrawText(badgeTxt, static_cast<int>(textX + 8), static_cast<int>(cy + 14), 13, badgeCol);
 
-            // Harga di kanan atas kartu
-            DrawText(TextFormat("%d Koin", it.price), static_cast<int>(cx + cardW - 92), static_cast<int>(cy + 12), 18, GOLD);
+            // Harga di kanan atas kartu / badge MAX
+            if (isMaxTier) {
+                DrawRectangleRounded({ cx + cardW - 72, cy + 8, 62, 24 }, 0.3f, 4, Fade(RED, 0.35f));
+                DrawText("MAX", static_cast<int>(cx + cardW - 56), static_cast<int>(cy + 12), 16, RED);
+            } else {
+                DrawText(TextFormat("%d Koin", it.price), static_cast<int>(cx + cardW - 92), static_cast<int>(cy + 12), 18, GOLD);
+                if (!unavailable && energyBlocked) {
+                    DrawText("Energi PENUH", static_cast<int>(cx + cardW - 120), static_cast<int>(cy + 34), 12, RED);
+                } else if (!unavailable && it.price > player.coins) {
+                    DrawText(TextFormat("Kurang %d koin", it.price - player.coins),
+                        static_cast<int>(cx + cardW - 120), static_cast<int>(cy + 34), 12, RED);
+                }
+            }
 
             // Nama & Deskripsi
             DrawText(it.name.c_str(), static_cast<int>(textX), static_cast<int>(cy + 40), 17, WHITE);
@@ -746,6 +793,17 @@ bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fr
         }
     }
     EndScissorMode();
+
+    // Scrollbar vertikal saat konten melebihi area grid
+    if (maxScroll > 0.0f) {
+        float barX = gridX + gridW + 6.0f;
+        float barW = 8.0f;
+        DrawRectangleRounded({ barX, gridY, barW, gridH }, 0.5f, 6, Color{ 30, 42, 56, 255 });
+        float thumbH = gridH * (gridH / contentH);
+        if (thumbH < 28.0f) thumbH = 28.0f;
+        float thumbY = gridY + (storeScrollY / maxScroll) * (gridH - thumbH);
+        DrawRectangleRounded({ barX, thumbY, barW, thumbH }, 0.5f, 6, GOLD);
+    }
     return escUsed;
 }
 
@@ -762,8 +820,19 @@ void drawGameOverOverlay(const Player& player, bool& retryOut, bool& menuOut) {
     retryOut = false;
     menuOut = false;
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.8f));
-    DrawText("TEGANGAN HABIS (GAME OVER)", SCREEN_WIDTH / 2 - 220, 200, 32, RED);
-    DrawText(TextFormat("Skor Akhir: %d", player.score), SCREEN_WIDTH / 2 - 90, 255, 24, GOLD);
-    drawUiButton({ SCREEN_WIDTH / 2.0f - 130, 320, 260, 50 }, "COBA LAGI", DARKGREEN, GREEN, retryOut);
-    drawUiButton({ SCREEN_WIDTH / 2.0f - 130, 390, 260, 50 }, "MENU UTAMA", MAROON, RED, menuOut);
+    DrawText("TEGANGAN HABIS (GAME OVER)", SCREEN_WIDTH / 2 - 220, 170, 32, RED);
+    DrawText(TextFormat("Penyebab: %s", player.gameOverReason.c_str()), SCREEN_WIDTH / 2 - 180, 220, 22, ORANGE);
+    char levelLabel[32];
+    if (player.gameOverRandom) snprintf(levelLabel, sizeof(levelLabel), "Mode Acak");
+    else snprintf(levelLabel, sizeof(levelLabel), "%d/%d", player.gameOverLevel, JUMLAH_LEVEL);
+    DrawText(TextFormat("Level: %s  |  Skor Akhir: %d", levelLabel, player.score),
+        SCREEN_WIDTH / 2 - 180, 254, 21, GOLD);
+    if (player.gameOverRank <= JUMLAH_HIGHSCORE) {
+        DrawText(TextFormat("Peringkat Skor: #%d (Top 5 Story)", player.gameOverRank), SCREEN_WIDTH / 2 - 180, 288, 20, LIME);
+    } else {
+        DrawText("Peringkat Skor: Di luar Top 5 Story", SCREEN_WIDTH / 2 - 180, 288, 20, LIGHTGRAY);
+    }
+    DrawText("Info: Retry = 60 mV", SCREEN_WIDTH / 2 - 180, 462, 18, SKYBLUE);
+    drawUiButton({ SCREEN_WIDTH / 2.0f - 130, 340, 260, 50 }, "COBA LAGI", DARKGREEN, GREEN, retryOut);
+    drawUiButton({ SCREEN_WIDTH / 2.0f - 130, 400, 260, 50 }, "MENU UTAMA", MAROON, RED, menuOut);
 }

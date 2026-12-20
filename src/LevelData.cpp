@@ -61,8 +61,8 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
     // LEVEL 3: Persimpangan sirkuit dengan kapasitor awal
     {
         "#########################",
-        "#P  $ C R   #   C   $   #",
-        "# ######### # ######### #",
+        "#P  $ C R       C   $   #",
+        "# ######### # ##### ### #",
         "# #   $     #     S   # #",
         "# # ######### ### # # # #",
         "# # #   C   $   # #T# # #",
@@ -119,7 +119,7 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "# ##### ######### ##### #",
         "# # R   $   #   C   R   #",
         "# # ####### # ###########",
-        "#   $   C   #   R   # G X",
+        "#   $   C       R     G X",
         "#########################"
     },
     // LEVEL 7 (MEDIUM): Store wajib untuk membuka gerbang; terminal tidak tersedia
@@ -151,7 +151,7 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "# # ##### ##### ##### # #",
         "#   $   R   $   R   $   #",
         "####### ######### #######",
-        "#   C   R   $   C   # G X",
+        "#   C   R   $   C     G X",
         "#########################"
     },
     // LEVEL 9 (HARD): Zona Overclock Kritis
@@ -183,7 +183,7 @@ static const char petaCampaign[JUMLAH_LEVEL][BARIS][KOLOM + 1] = {
         "# # ###### # # # ###### #",
         "# R   $    R   R    $   #",
         "######### ####### #######",
-        "#   C   R   $   R   # G X",
+        "#   C   R   $   R     G X",
         "#########################"
     }
 };
@@ -237,24 +237,6 @@ void loadCampaignLevel(int levelIndex, int& startX, int& startY) {
             }
         }
         petaAktif[r][KOLOM] = '\0';
-    }
-
-    // Validasi 2 rute: (1) P -> T tanpa melewati G, (2) P -> G -> X
-
-    int termX = -1, termY = -1;
-    for (int r = 0; r < BARIS; r++) {
-        for (int c = 0; c < KOLOM; c++) {
-            if (petaAktif[r][c] == 'T') { termX = c; termY = r; }
-        }
-    }
-    if (termX != -1 && !bfsReach(startX, startY, 'T', true)) {
-        int stepC = (termX > startX) ? 1 : -1;
-        for (int c = startX; c != termX; c += stepC) if (petaAktif[startY][c] == '#') petaAktif[startY][c] = ' ';
-        int stepR = (termY > startY) ? 1 : -1;
-        for (int r = startY; r != termY; r += stepR) if (petaAktif[r][termX] == '#') petaAktif[r][termX] = ' ';
-    }
-    if (!bfsReach(startX, startY, 'X', false)) {
-        for (int c = startX; c < KOLOM - 3; c++) if (petaAktif[BARIS - 2][c] == '#') petaAktif[BARIS - 2][c] = ' ';
     }
 }
 
