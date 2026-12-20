@@ -34,7 +34,11 @@ void drawParticles(const Particle particles[], int maxCount);
 void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, bool randomModeIdleDrain, const ThemePalette& theme, const std::string& statusMsg, float statusAlpha);
 
 // Menggambar layar Menu Utama (mempertahankan identitas Riswan / NIM 2610819210009)
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int selectedIndex, int& actionOut, int& skinOut, bool& toggleAudioOut);
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int selectedIndex, bool inputEnabled, int& actionOut, int& skinOut, bool& toggleAudioOut);
+
+// Menggambar & memproses pop-up pilihan mode Idle Drain untuk Mode Labirin Acak
+// Return: 0 = belum memilih, 1 = DRAIN OFF, 2 = DRAIN ON, -1 = batal
+int drawRandomModePopup(int& focusIdx);
 
 // Menggambar kotak dialog cerita dengan animasi ketik (typewriter)
 void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool isEnding, const Player& player, float timeSec, bool& nextClicked);

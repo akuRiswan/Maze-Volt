@@ -95,24 +95,7 @@ bool drawUiButton(Rectangle rect, const char* text, Color baseColor, Color hover
     bool hovered = CheckCollisionPointRec(mouse, rect);
     bool pressed = hovered && IsMouseButtonDown(MOUSE_LEFT_BUTTON);
 
-    static bool mouseArmed = false;
-    static Rectangle armedRect = { 0, 0, 0, 0 };
-    static double pressStamp = -1.0;
-    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-        double now = GetTime();
-        if (now != pressStamp) {
-            pressStamp = now;
-            mouseArmed = false;
-            armedRect = { 0, 0, 0, 0 };
-        }
-        if (hovered) {
-            mouseArmed = true;
-            armedRect = rect;
-        }
-    }
-    bool sameRect = (armedRect.x == rect.x && armedRect.y == rect.y &&
-                     armedRect.width == rect.width && armedRect.height == rect.height);
-    clickedOut = IsMouseButtonReleased(MOUSE_LEFT_BUTTON) && hovered && mouseArmed && sameRect;
+    clickedOut = hovered && IsMouseButtonReleased(MOUSE_LEFT_BUTTON);
 
     // Animasi skala ringan saat hover/klik
     Rectangle drawRect = rect;
@@ -314,16 +297,24 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     if (nearResistor) grace -= 1.0f;
     if (grace < 0.25f) grace = 0.25f;
     float overheatAt = grace + idleCfg.idleOverheatDelay;
+    const char* idleStatus = nullptr;
+    Color idleStatusColor = YELLOW;
     if (idleDrainOn && !player.godMode && player.idleActiveStarted) {
         if (player.idleTimer >= overheatAt) {
-            DrawText("OVERHEAT! -1 mV", energyX, 7, 14, RED);
+            idleStatus = "OVERHEAT! -1 mV";
+            idleStatusColor = RED;
         } else if (player.idleTimer >= grace) {
-            DrawText("STANDBY! Bocor -1 mV", energyX, 7, 14, YELLOW);
+            idleStatus = "STANDBY! Bocor -1 mV";
         } else {
-            float sisa = grace - player.idleTimer;
-            DrawText(TextFormat("STANDBY %.1fs", sisa), energyX, 7, 14, YELLOW);
+            idleStatus = TextFormat("STANDBY %.1fs", grace - player.idleTimer);
         }
     }
+    if (idleStatus) {
+        int statusFontSize = 12;
+        while (MeasureText(idleStatus, statusFontSize) > 190 && statusFontSize > 10) statusFontSize--;
+        DrawText(idleStatus, energyX, 74, statusFontSize, idleStatusColor);
+    }
+
     DrawText(TextFormat("Tegangan: %d mV", player.energy), energyX, 26, 20, WHITE);
     float maxE = (player.maxEnergy > 0) ? static_cast<float>(player.maxEnergy) : 120.0f;
     float energyRatio = static_cast<float>(player.energy) / maxE;
@@ -339,7 +330,10 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     DrawRectangleLines(energyX, 54, 190, 18, drainBlink ? RED : WHITE);
     if (energyRatio <= 0.2f) {
         Color critCol = (static_cast<int>(GetTime() * 4.0) % 2 == 0) ? RED : YELLOW;
-        DrawText("PERINGATAN: ENERGI <= 20%!", energyX, 74, 12, critCol);
+        const char* warning = "PERINGATAN: ENERGI <= 20%!";
+        int warningFontSize = 11;
+        while (MeasureText(warning, warningFontSize) > 190 && warningFontSize > 9) warningFontSize--;
+        DrawText(warning, energyX, 90, warningFontSize, critCol);
     }
 
     int rightX = energyX + 215;
@@ -349,7 +343,11 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
         DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), rightX, 26, 20, GOLD);
     }
     DrawText(TextFormat("Gerbang [G]: %s", player.gateUnlocked ? "TERBUKA" : "TERKUNCI"), rightX, 54, 18, player.gateUnlocked ? LIME : RED);
-    DrawText("GERAK: WASD/Panah | ITEM: [1] Baterai  [2] Shield  [3] Magnet | JEDA: P/ESC", 40, 83, 14, LIGHTGRAY);
+    const char* controlsText = "WASD/Panah:Gerak | 1:Baterai 2:Shield 3:Magnet | P:Jeda";
+    int controlsFontSize = 12;
+    int controlsMaxWidth = energyX - 52;
+    while (MeasureText(controlsText, controlsFontSize) > controlsMaxWidth && controlsFontSize > 10) controlsFontSize--;
+    DrawText(controlsText, 40, 83, controlsFontSize, LIGHTGRAY);
 
     Rectangle buffBar = { 36, 101, SCREEN_WIDTH - 72.0f, 24 };
     DrawRectangleRounded(buffBar, 0.2f, 6, Color{ 16, 29, 39, 255 });
@@ -384,7 +382,7 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     }
 }
 
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int selectedIndex, int& actionOut, int& skinOut, bool& toggleAudioOut) {
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int selectedIndex, bool inputEnabled, int& actionOut, int& skinOut, bool& toggleAudioOut) {
     actionOut = 0;
     skinOut = selectedSkin;
     toggleAudioOut = false;
@@ -419,45 +417,46 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
     DrawText(skinNames[previewIdx].c_str(), 745, 232, 18, WHITE);
 
     // Tombol Menu
-    bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false, cStore = false, cIdle = false;
+    bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false, cStore = false;
     drawUiButton({ 80, 300, 320, 48 }, "MULAI CAMPAIGN (STORY)", DARKGREEN, GREEN, c1);
     drawUiButton({ 80, 358, 320, 48 }, "MODE LABIRIN ACAK", DARKBLUE, BLUE, c2);
-    drawUiButton({ 412, 358, 228, 48 }, TextFormat("IDLE DRAIN: %s [I]", randomModeIdleDrain ? "ON" : "OFF"),
-        randomModeIdleDrain ? MAROON : DARKGRAY, randomModeIdleDrain ? RED : GRAY, cIdle);
     drawUiButton({ 80, 416, 320, 48 }, TextFormat("ELECTRO STORE [S] (%d Koin)", playerCoins), Color{ 120, 80, 10, 255 }, GOLD, cStore);
     drawUiButton({ 80, 474, 320, 44 }, TextFormat("SKIN: %s", skinNames[selectedSkin].c_str()), DARKPURPLE, PURPLE, c3);
     drawUiButton({ 80, 528, 320, 44 }, audioMuted ? "AUDIO: MATI (KLIK)" : "AUDIO: AKTIF (KLIK)", DARKGRAY, GRAY, c4);
     drawUiButton({ 80, 582, 320, 44 }, "KELUAR", MAROON, RED, c5);
+    (void)randomModeIdleDrain;
 
-    if (c1) actionOut = 1;
-    if (c2) actionOut = 2;
-    if (cStore) actionOut = 4;
-    if (cIdle) actionOut = 5;
-    if (c3) {
-        int nextSkin = selectedSkin;
-        for (int step = 1; step <= JUMLAH_SKIN; step++) {
-            int candidate = (selectedSkin + step) % JUMLAH_SKIN;
-            if (ownedSkins[candidate]) {
-                nextSkin = candidate;
-                break;
+    if (inputEnabled) {
+        if (c1) actionOut = 1;
+        if (c2) actionOut = 2;
+        if (cStore) actionOut = 4;
+        if (c3) {
+            int nextSkin = selectedSkin;
+            for (int step = 1; step <= JUMLAH_SKIN; step++) {
+                int candidate = (selectedSkin + step) % JUMLAH_SKIN;
+                if (ownedSkins[candidate]) {
+                    nextSkin = candidate;
+                    break;
+                }
             }
+            skinOut = nextSkin;
         }
-        skinOut = nextSkin;
+        if (c4) toggleAudioOut = true;
+        if (c5) actionOut = 3;
     }
-    if (c4) toggleAudioOut = true;
-    if (c5) actionOut = 3;
 
     // Indikator navigasi keyboard menu utama
     Rectangle focusRect = { 80, 300, 320, 48 };
     if (selectedIndex == 1) focusRect = { 80, 358, 320, 48 };
-    else if (selectedIndex == 2) focusRect = { 412, 358, 228, 48 };
-    else if (selectedIndex == 3) focusRect = { 80, 416, 320, 48 };
-    else if (selectedIndex == 4) focusRect = { 80, 474, 320, 44 };
-    else if (selectedIndex == 5) focusRect = { 80, 528, 320, 44 };
-    else if (selectedIndex == 6) focusRect = { 80, 582, 320, 44 };
-    DrawRectangleLines(static_cast<int>(focusRect.x - 3), static_cast<int>(focusRect.y - 3),
-        static_cast<int>(focusRect.width + 6), static_cast<int>(focusRect.height + 6), YELLOW);
-    DrawText("PANAH ATAS/BAWAH: Pilih | ENTER: Konfirmasi | ESC: Keluar", 80, 642, 14, LIGHTGRAY);
+    else if (selectedIndex == 2) focusRect = { 80, 416, 320, 48 };
+    else if (selectedIndex == 3) focusRect = { 80, 474, 320, 44 };
+    else if (selectedIndex == 4) focusRect = { 80, 528, 320, 44 };
+    else if (selectedIndex == 5) focusRect = { 80, 582, 320, 44 };
+    if (inputEnabled) {
+        Rectangle focusRing = { focusRect.x - 3, focusRect.y - 3, focusRect.width + 6, focusRect.height + 6 };
+        DrawRectangleRoundedLines(focusRing, 0.25f, 8, SKYBLUE);
+        DrawText("PANAH ATAS/BAWAH: Pilih | ENTER: Konfirmasi | ESC: Keluar", 80, 642, 14, LIGHTGRAY);
+    }
 
     // Papan High Score (Array 1D highScores[5])
     DrawRectangleRounded({ 660, 310, 360, 312 }, 0.1f, 8, Fade(BLACK, 0.65f));
@@ -466,6 +465,86 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
     for (int i = 0; i < JUMLAH_HIGHSCORE; i++) {
         DrawText(TextFormat("%d.  %d pts", i + 1, highScores[i]), 710, 375 + i * 42, 20, (i == 0) ? YELLOW : WHITE);
     }
+}
+
+int drawRandomModePopup(int& focusIdx) {
+    if (focusIdx < 0 || focusIdx > 1) focusIdx = 0;
+
+    float panelW = 620.0f;
+    float panelH = 380.0f;
+    float panelX = (SCREEN_WIDTH - panelW) * 0.5f;
+    float panelY = (SCREEN_HEIGHT - panelH) * 0.5f;
+    Rectangle panelRect = { panelX, panelY, panelW, panelH };
+    Rectangle offRect = { panelX + 75.0f, panelY + 130.0f, 220.0f, 58.0f };
+    Rectangle onRect = { panelX + 325.0f, panelY + 130.0f, 220.0f, 58.0f };
+    Rectangle cancelRect = { panelX + (panelW - 160.0f) * 0.5f, panelY + 240.0f, 160.0f, 40.0f };
+
+    Vector2 mouse = GetMousePosition();
+    bool offHover = CheckCollisionPointRec(mouse, offRect);
+    bool onHover = CheckCollisionPointRec(mouse, onRect);
+    if (offHover) focusIdx = 0;
+    else if (onHover) focusIdx = 1;
+
+    int result = 0;
+    if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && !CheckCollisionPointRec(mouse, panelRect)) {
+        result = -1;
+    }
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        result = -1;
+    } else if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A) || IsKeyPressed(KEY_RIGHT) ||
+               IsKeyPressed(KEY_D) || IsKeyPressed(KEY_TAB)) {
+        focusIdx = 1 - focusIdx;
+    } else if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+        result = (focusIdx == 0) ? 1 : 2;
+    }
+
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, Fade(BLACK, 0.78f));
+    DrawRectangleRounded(panelRect, 0.06f, 8, Color{ 16, 30, 46, 255 });
+    DrawRectangleRoundedLines(panelRect, 0.06f, 8, GOLD);
+
+    const char* title = "MODE LABIRIN ACAK";
+    int titleSize = 30;
+    while (MeasureText(title, titleSize) > static_cast<int>(panelW) - 60 && titleSize > 18) titleSize--;
+    DrawText(title, static_cast<int>(panelX + (panelW - MeasureText(title, titleSize)) * 0.5f),
+        static_cast<int>(panelY + 26), titleSize, GOLD);
+
+    const char* subtitle = "Pilih aturan Idle Energy Drain:";
+    int subSize = 19;
+    while (MeasureText(subtitle, subSize) > static_cast<int>(panelW) - 60 && subSize > 14) subSize--;
+    DrawText(subtitle, static_cast<int>(panelX + (panelW - MeasureText(subtitle, subSize)) * 0.5f),
+        static_cast<int>(panelY + 80), subSize, WHITE);
+
+    bool offClick = false, onClick = false, cancelClick = false;
+    Color offBase = (focusIdx == 0) ? DARKGREEN : DARKGRAY;
+    Color offHoverCol = (focusIdx == 0) ? GREEN : GRAY;
+    Color onBase = (focusIdx == 1) ? MAROON : DARKGRAY;
+    Color onHoverCol = (focusIdx == 1) ? RED : GRAY;
+    drawUiButton(offRect, "DRAIN OFF (SANTAI)", offBase, offHoverCol, offClick);
+    drawUiButton(onRect, "DRAIN ON (MENANTANG)", onBase, onHoverCol, onClick);
+    Rectangle focusRect = (focusIdx == 0) ? offRect : onRect;
+    Rectangle focusRing = { focusRect.x - 2, focusRect.y - 2, focusRect.width + 4, focusRect.height + 4 };
+    DrawRectangleRoundedLines(focusRing, 0.25f, 8, SKYBLUE);
+
+    const char* offInfo = "Latihan | Non-Top 5";
+    int offInfoSize = 13;
+    while (MeasureText(offInfo, offInfoSize) > static_cast<int>(offRect.width) - 10 && offInfoSize > 10) offInfoSize--;
+    DrawText(offInfo, static_cast<int>(offRect.x + (offRect.width - MeasureText(offInfo, offInfoSize)) * 0.5f),
+        static_cast<int>(offRect.y + offRect.height + 6), offInfoSize, LIGHTGRAY);
+
+    const char* onInfo = "Drain Medium | Tag [A]";
+    int onInfoSize = 13;
+    while (MeasureText(onInfo, onInfoSize) > static_cast<int>(onRect.width) - 10 && onInfoSize > 10) onInfoSize--;
+    DrawText(onInfo, static_cast<int>(onRect.x + (onRect.width - MeasureText(onInfo, onInfoSize)) * 0.5f),
+        static_cast<int>(onRect.y + onRect.height + 6), onInfoSize, LIGHTGRAY);
+
+    drawUiButton(cancelRect, "BATAL [ESC]", DARKGRAY, GRAY, cancelClick);
+    DrawText("Kiri/Kanan atau Tab: pilih | Enter: konfirmasi", static_cast<int>(panelX + 120.0f),
+        static_cast<int>(panelY + 302.0f), 14, LIGHTGRAY);
+
+    if (offClick) result = 1;
+    if (onClick) result = 2;
+    if (cancelClick) result = -1;
+    return result;
 }
 
 void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool isEnding, const Player& player, float timeSec, bool& nextClicked) {

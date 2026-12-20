@@ -235,6 +235,8 @@ int main() {
     bool isSearchFocused = false;
     bool storeJustOpened = false;
     int menuSelection = 0;
+    bool showRandomModePopup = false;
+    int popupFocusIdx = randomModeIdleDrain ? 1 : 0;
     StoreSortMode storeSortMode = StoreSortMode::DEFAULT;
 
     bool exitGame = false; // Tambahan: variabel untuk keluar game dengan aman
@@ -601,92 +603,113 @@ int main() {
             int action = 0;
             int newSkin = player.activeSkinIndex;
             bool toggleAudio = false;
-            if (IsKeyPressed(KEY_UP)) {
-                menuSelection = (menuSelection + 6) % 7;
-                playSfxMenu(audio);
-            }
-            if (IsKeyPressed(KEY_DOWN)) {
-                menuSelection = (menuSelection + 1) % 7;
-                playSfxMenu(audio);
-            }
-            drawMenuScreen(assets, player.activeSkinIndex, player.ownedSkins, player.coins, audio.muted, randomModeIdleDrain, timeSec, menuSelection, action, newSkin, toggleAudio);
-            if (IsKeyPressed(KEY_S)) action = 4;
-            if (IsKeyPressed(KEY_I)) action = 5;
-            if (IsKeyPressed(KEY_ESCAPE)) action = 3;
-            if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
-                switch (menuSelection) {
-                    case 0: action = 1; break;
-                    case 1: action = 2; break;
-                    case 2: action = 5; break;
-                    case 3: action = 4; break;
-                    case 4: action = 6; break;
-                    case 5: action = 7; break;
-                    case 6: action = 3; break;
-                    default: break;
+
+            if (!showRandomModePopup) {
+                if (IsKeyPressed(KEY_UP)) {
+                    menuSelection = (menuSelection + 5) % 6;
+                    playSfxMenu(audio);
                 }
-            }
-            if (action == 6) {
-                int nextSkin = player.activeSkinIndex;
-                for (int step = 1; step <= JUMLAH_SKIN; step++) {
-                    int candidate = (player.activeSkinIndex + step) % JUMLAH_SKIN;
-                    if (player.ownedSkins[candidate]) { nextSkin = candidate; break; }
+                if (IsKeyPressed(KEY_DOWN)) {
+                    menuSelection = (menuSelection + 1) % 6;
+                    playSfxMenu(audio);
                 }
-                newSkin = nextSkin;
-                action = 0;
-            } else if (action == 7) {
-                toggleAudio = true;
-                action = 0;
+                drawMenuScreen(assets, player.activeSkinIndex, player.ownedSkins, player.coins, audio.muted, randomModeIdleDrain, timeSec, menuSelection, true, action, newSkin, toggleAudio);
+                if (IsKeyPressed(KEY_S)) action = 4;
+                if (IsKeyPressed(KEY_ESCAPE)) action = 3;
+                if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+                    switch (menuSelection) {
+                        case 0: action = 1; break;
+                        case 1: action = 2; break;
+                        case 2: action = 4; break;
+                        case 3: action = 6; break;
+                        case 4: action = 7; break;
+                        case 5: action = 3; break;
+                        default: break;
+                    }
+                }
+                if (action == 6) {
+                    int nextSkin = player.activeSkinIndex;
+                    for (int step = 1; step <= JUMLAH_SKIN; step++) {
+                        int candidate = (player.activeSkinIndex + step) % JUMLAH_SKIN;
+                        if (player.ownedSkins[candidate]) { nextSkin = candidate; break; }
+                    }
+                    newSkin = nextSkin;
+                    action = 0;
+                } else if (action == 7) {
+                    toggleAudio = true;
+                    action = 0;
+                }
+            } else {
+                int ignoredAction = 0;
+                int ignoredSkin = player.activeSkinIndex;
+                bool ignoredToggleAudio = false;
+                drawMenuScreen(assets, player.activeSkinIndex, player.ownedSkins, player.coins, audio.muted, randomModeIdleDrain, timeSec, menuSelection, false, ignoredAction, ignoredSkin, ignoredToggleAudio);
+                int popupResult = drawRandomModePopup(popupFocusIdx);
+                if (popupResult == 1 || popupResult == 2) {
+                    playSfxMenu(audio);
+                    randomModeIdleDrain = (popupResult == 2);
+                    savePlayerData(player);
+                    showRandomModePopup = false;
+                    action = 8;
+                } else if (popupResult == -1) {
+                    playSfxMenu(audio);
+                    showRandomModePopup = false;
+                }
             }
 
-            if (newSkin != player.activeSkinIndex) {
-                player.activeSkinIndex = newSkin;
-                player.skinName = skinNames[newSkin];
-                savePlayerData(player);
-                playSfxMenu(audio);
-            }
-            if (toggleAudio) {
-                audio.muted = !audio.muted;
-                playSfxMenu(audio);
-            }
-            if (action == 1) {
-                playSfxMenu(audio);
-                isRandomMode = false;
-                sessionHighScore = -1;
-                currentLevel = 0;
-                int sx = 1, sy = 1;
-                loadCampaignLevel(currentLevel, sx, sy);
-                initPlayerForLevel(player, config, sx, sy, true);
-                player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
-                player.energy = player.maxEnergy;
-                storyTypeTimer = 0.0f;
-                storyVisibleChars = 0;
-                statusMessage = "Gunakan WASD/Panah untuk bergerak.";
-                state = GameState::STORY_INTRO;
-            } else if (action == 2) {
-                playSfxMenu(audio);
-                isRandomMode = true;
-                int sx = 1, sy = 1;
-                generateRandomMaze(sx, sy);
-                initPlayerForLevel(player, config, sx, sy, true);
-                player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
-                player.energy = player.maxEnergy;
-                statusMessage = "Mode Labirin Acak dimulai!";
-                state = GameState::PLAYING;
-            } else if (action == 3) {
-                exitGame = true;
-            } else if (action == 4) {
-                playSfxMenu(audio);
-                isRandomMode = false;
-                storeSearchQuery.clear();
-                isSearchFocused = false;
-                while (GetCharPressed() > 0) {}
-                storeReturnState = GameState::MENU;
-                storeJustOpened = true;
-                state = GameState::STORE;
-            } else if (action == 5) {
-                playSfxMenu(audio);
-                randomModeIdleDrain = !randomModeIdleDrain;
-                savePlayerData(player);
+            if (!showRandomModePopup) {
+                if (newSkin != player.activeSkinIndex) {
+                    player.activeSkinIndex = newSkin;
+                    player.skinName = skinNames[newSkin];
+                    savePlayerData(player);
+                    playSfxMenu(audio);
+                }
+                if (toggleAudio) {
+                    audio.muted = !audio.muted;
+                    playSfxMenu(audio);
+                }
+                if (action == 1) {
+                    playSfxMenu(audio);
+                    isRandomMode = false;
+                    sessionHighScore = -1;
+                    currentLevel = 0;
+                    int sx = 1, sy = 1;
+                    loadCampaignLevel(currentLevel, sx, sy);
+                    initPlayerForLevel(player, config, sx, sy, true);
+                    player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
+                    player.energy = player.maxEnergy;
+                    storyTypeTimer = 0.0f;
+                    storyVisibleChars = 0;
+                    statusMessage = "Gunakan WASD/Panah untuk bergerak.";
+                    state = GameState::STORY_INTRO;
+                } else if (action == 2) {
+                    playSfxMenu(audio);
+                    showRandomModePopup = true;
+                    popupFocusIdx = randomModeIdleDrain ? 1 : 0;
+                } else if (action == 3) {
+                    exitGame = true;
+                } else if (action == 4) {
+                    playSfxMenu(audio);
+                    isRandomMode = false;
+                    storeSearchQuery.clear();
+                    isSearchFocused = false;
+                    while (GetCharPressed() > 0) {}
+                    storeReturnState = GameState::MENU;
+                    storeJustOpened = true;
+                    state = GameState::STORE;
+                } else if (action == 8) {
+                    playSfxMenu(audio);
+                    isRandomMode = true;
+                    int sx = 1, sy = 1;
+                    generateRandomMaze(sx, sy);
+                    initPlayerForLevel(player, config, sx, sy, true);
+                    player.maxEnergy = getLevelConfig(isRandomMode ? 0 : currentLevel).maxEnergy + (player.tierBattery * 25);
+                    player.energy = player.maxEnergy;
+                    statusMessage = randomModeIdleDrain
+                        ? "Mode Labirin Acak (DRAIN ON) dimulai!"
+                        : "Mode Labirin Acak (SANTAI) dimulai!";
+                    state = GameState::PLAYING;
+                }
             }
         } else if (state == GameState::STORY_INTRO || state == GameState::CHAPTER_TRANSITION || state == GameState::ENDING) {
             bool nextClicked = false;
