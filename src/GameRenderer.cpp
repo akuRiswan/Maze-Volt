@@ -242,6 +242,14 @@ void drawPcbBoard(const ThemePalette& theme, const Player& player, const Rendere
         DrawCircle(static_cast<int>(drawX), static_cast<int>(drawY), pulse, pColor);
         DrawCircleLines(static_cast<int>(drawX), static_cast<int>(drawY), pulse, WHITE);
     }
+
+    // Floating text "-1" saat Idle Energy Drain mengambil energi
+    if (player.idleFloatTimer > 0.0f) {
+        float alpha = player.idleFloatTimer / 0.7f;
+        if (alpha > 1.0f) alpha = 1.0f;
+        float rise = (0.7f - player.idleFloatTimer) * 28.0f;
+        DrawText("-1", static_cast<int>(drawX), static_cast<int>(drawY - 24.0f - rise), 16, Fade(RED, alpha));
+    }
 }
 
 void drawParticles(const Particle particles[], int maxCount) {
@@ -257,14 +265,15 @@ void drawParticles(const Particle particles[], int maxCount) {
     }
 }
 
-void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, const ThemePalette& theme, const std::string& statusMsg) {
+void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, bool randomModeIdleDrain, const ThemePalette& theme, const std::string& statusMsg) {
     DrawRectangleRounded({ 20, 15, SCREEN_WIDTH - 40.0f, 115 }, 0.15f, 8, Fade(BLACK, 0.65f));
     DrawRectangleRoundedLines({ 20, 15, SCREEN_WIDTH - 40.0f, 115 }, 0.15f, 8, theme.accentColor);
 
     LevelConfig lvlCfg = getLevelConfig(currentLevel);
+    const char* badge = isRandomMode ? (randomModeIdleDrain ? "ACAK \xE2\x80\xA2 DRAIN" : "ACAK \xE2\x80\xA2 SANTAI") : "STORY";
     const char* modeLabel = isRandomMode
-        ? "MODE: LABIRIN ACAK"
-        : TextFormat("LEVEL %d/%d [%s] (BABAK %d)", currentLevel + 1, JUMLAH_LEVEL, lvlCfg.difficultyLabel, getChapterForLevel(currentLevel) + 1);
+        ? TextFormat("MODE: LABIRIN ACAK | %s", badge)
+        : TextFormat("LEVEL %d/%d [%s] (BABAK %d) | %s", currentLevel + 1, JUMLAH_LEVEL, lvlCfg.difficultyLabel, getChapterForLevel(currentLevel) + 1, badge);
     DrawText(modeLabel, 40, 26, 20, theme.accentColor);
     DrawText(TextFormat("Skin: %s", player.skinName.c_str()), 40, 54, 16, LIGHTGRAY);
 
@@ -273,6 +282,30 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     if (energyX < 410) energyX = 410;
 
     // Bar Energi (mV)
+    // [MATERI: Percabangan & Visualisasi] Status 2 tahap Standby -> Overheat
+    bool idleDrainOn = !isRandomMode || randomModeIdleDrain;
+    LevelConfig idleCfg = getLevelConfig(isRandomMode ? 3 : currentLevel);
+    float grace = idleCfg.idleGrace + 0.5f * player.tierMotor;
+    bool nearResistor = false;
+    const int dr[4] = { -1, 1, 0, 0 };
+    const int dc[4] = { 0, 0, -1, 1 };
+    for (int k = 0; k < 4; k++) {
+        int nr = player.gridY + dr[k], nc = player.gridX + dc[k];
+        if (nr >= 0 && nr < BARIS && nc >= 0 && nc < KOLOM && petaAktif[nr][nc] == 'R') nearResistor = true;
+    }
+    if (nearResistor) grace -= 1.0f;
+    if (grace < 0.25f) grace = 0.25f;
+    float overheatAt = grace + idleCfg.idleOverheatDelay;
+    if (idleDrainOn && !player.godMode && player.idleActiveStarted) {
+        if (player.idleTimer >= overheatAt) {
+            DrawText("OVERHEAT! -1 mV", energyX, 7, 14, RED);
+        } else if (player.idleTimer >= grace) {
+            DrawText("STANDBY! Bocor -1 mV", energyX, 7, 14, YELLOW);
+        } else {
+            float sisa = grace - player.idleTimer;
+            DrawText(TextFormat("STANDBY %.1fs", sisa), energyX, 7, 14, YELLOW);
+        }
+    }
     DrawText(TextFormat("Tegangan: %d mV", player.energy), energyX, 26, 20, WHITE);
     float maxE = (player.maxEnergy > 0) ? static_cast<float>(player.maxEnergy) : 120.0f;
     float energyRatio = static_cast<float>(player.energy) / maxE;
@@ -280,11 +313,23 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     if (energyRatio < 0.0f) energyRatio = 0.0f;
     DrawRectangle(energyX, 54, 190, 18, DARKGRAY);
     Color barCol = (energyRatio > 0.4f) ? LIME : (energyRatio > 0.2f ? YELLOW : RED);
+    bool drainBlink = player.isIdleDraining && !player.godMode && idleDrainOn;
+    if (drainBlink && (static_cast<int>(GetTime() * 6.0) % 2 == 0)) {
+        barCol = Color{ 255, 110, 80, 255 };
+    }
     DrawRectangle(energyX, 54, static_cast<int>(190 * energyRatio), 18, barCol);
-    DrawRectangleLines(energyX, 54, 190, 18, WHITE);
+    DrawRectangleLines(energyX, 54, 190, 18, drainBlink ? RED : WHITE);
+    if (energyRatio <= 0.2f) {
+        Color critCol = (static_cast<int>(GetTime() * 4.0) % 2 == 0) ? RED : YELLOW;
+        DrawText("PERINGATAN: ENERGI <= 20%!", energyX, 74, 12, critCol);
+    }
 
     int rightX = energyX + 215;
-    DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), rightX, 26, 20, GOLD);
+    if (isRandomMode && randomModeIdleDrain) {
+        DrawText(TextFormat("Koin: %d  |  Skor: %d [A]", player.coins, player.score), rightX, 26, 20, GOLD);
+    } else {
+        DrawText(TextFormat("Koin: %d  |  Skor: %d", player.coins, player.score), rightX, 26, 20, GOLD);
+    }
     DrawText(TextFormat("Gerbang [G]: %s", player.gateUnlocked ? "TERBUKA" : "TERKUNCI"), rightX, 54, 18, player.gateUnlocked ? LIME : RED);
     DrawText("GERAK: WASD/Panah | ITEM: [1] Baterai  [2] Shield  [3] Magnet | JEDA: P/ESC", 40, 83, 14, LIGHTGRAY);
 
@@ -321,7 +366,7 @@ void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, 
     }
 }
 
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut) {
     actionOut = 0;
     skinOut = selectedSkin;
     toggleAudioOut = false;
@@ -356,9 +401,11 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
     DrawText(skinNames[previewIdx].c_str(), 745, 232, 18, WHITE);
 
     // Tombol Menu
-    bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false, cStore = false;
+    bool c1 = false, c2 = false, c3 = false, c4 = false, c5 = false, cStore = false, cIdle = false;
     drawUiButton({ 80, 300, 320, 48 }, "MULAI CAMPAIGN (STORY)", DARKGREEN, GREEN, c1);
     drawUiButton({ 80, 358, 320, 48 }, "MODE LABIRIN ACAK", DARKBLUE, BLUE, c2);
+    drawUiButton({ 412, 358, 228, 48 }, TextFormat("IDLE DRAIN: %s [I]", randomModeIdleDrain ? "ON" : "OFF"),
+        randomModeIdleDrain ? MAROON : DARKGRAY, randomModeIdleDrain ? RED : GRAY, cIdle);
     drawUiButton({ 80, 416, 320, 48 }, TextFormat("ELECTRO STORE [S] (%d Koin)", playerCoins), Color{ 120, 80, 10, 255 }, GOLD, cStore);
     drawUiButton({ 80, 474, 320, 44 }, TextFormat("SKIN: %s", skinNames[selectedSkin].c_str()), DARKPURPLE, PURPLE, c3);
     drawUiButton({ 80, 528, 320, 44 }, audioMuted ? "AUDIO: MATI (KLIK)" : "AUDIO: AKTIF (KLIK)", DARKGRAY, GRAY, c4);
@@ -367,6 +414,7 @@ void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool o
     if (c1) actionOut = 1;
     if (c2) actionOut = 2;
     if (cStore) actionOut = 4;
+    if (cIdle) actionOut = 5;
     if (c3) {
         int nextSkin = selectedSkin;
         for (int step = 1; step <= JUMLAH_SKIN; step++) {
@@ -501,10 +549,11 @@ static void drawStoreItemPreview(const StoreItem& it, const RendererAssets& asse
     }
 }
 
-void drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
+bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut) {
     (void)timeSec;
     buyChoiceOut = -1;
     closeOut = false;
+    bool escUsed = false;
 
     static float storeScrollY = 0.0f;
     static float backspaceDelayTimer = 0.0f;
@@ -533,7 +582,10 @@ void drawStoreScreen(const Player& player, const RendererAssets& assets, bool fr
     }
 
     if (isSearchFocused) {
-        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_ESCAPE)) {
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            isSearchFocused = false;
+            escUsed = true;
+        } else if (IsKeyPressed(KEY_ENTER)) {
             isSearchFocused = false;
         } else {
             int key = GetCharPressed();
@@ -694,6 +746,7 @@ void drawStoreScreen(const Player& player, const RendererAssets& assets, bool fr
         }
     }
     EndScissorMode();
+    return escUsed;
 }
 
 void drawPauseOverlay(bool& resumeOut, bool& menuOut) {

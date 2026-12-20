@@ -31,16 +31,16 @@ void drawPcbBoard(const ThemePalette& theme, const Player& player, const Rendere
 void drawParticles(const Particle particles[], int maxCount);
 
 // Menggambar HUD selama gameplay
-void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, const ThemePalette& theme, const std::string& statusMsg);
+void drawGameplayHud(const Player& player, int currentLevel, bool isRandomMode, bool randomModeIdleDrain, const ThemePalette& theme, const std::string& statusMsg);
 
 // Menggambar layar Menu Utama (mempertahankan identitas Riswan / NIM 2610819210009)
-void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut);
+void drawMenuScreen(const RendererAssets& assets, int selectedSkin, const bool ownedSkins[JUMLAH_SKIN], int playerCoins, bool audioMuted, bool randomModeIdleDrain, float timeSec, int& actionOut, int& skinOut, bool& toggleAudioOut);
 
 // Menggambar kotak dialog cerita dengan animasi ketik (typewriter)
 void drawStoryDialogScreen(const StoryChapter& chapter, int visibleChars, bool isEnding, const Player& player, float timeSec, bool& nextClicked);
 
 // Menggambar layar Toko Komponen (Electro Store) dengan Searching & Sorting
-void drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut);
+bool drawStoreScreen(const Player& player, const RendererAssets& assets, bool fromMenu, float timeSec, std::string& searchQuery, bool& isSearchFocused, StoreSortMode& sortMode, int& buyChoiceOut, bool& closeOut);
 
 // Menggambar overlay Pause & Game Over
 void drawPauseOverlay(bool& resumeOut, bool& menuOut);

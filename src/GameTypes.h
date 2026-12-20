@@ -84,6 +84,19 @@ struct Player {
     float animTimer;
     double totalPlayTime;
 
+    // [MATERI: Variabel & Tipe Data] Timer 2 tahap (Standby -> Overheat) Idle Energy Drain
+    float idleTimer;
+    float idleDrainAcc;
+    bool isIdleDraining;
+    bool idleActiveStarted;
+    bool everDrainedThisLevel;
+    int prevR;
+    int prevC;
+    float idleFloatTimer;
+
+    // Preferensi Mode Acak: Idle Drain ON/OFF (default OFF), disimpan ke savedata
+    bool randomModeIdleDrain;
+
     // [MATERI: Tipe Data & Ekonomi Game (Consumable Buffs)]
     int stockBattery;       // Stok Battery Recharge (+35 mV)
     int stockShield;        // Stok Overclock Shield (kebal 1x tabrakan)
@@ -111,6 +124,10 @@ struct LevelConfig {
     int resistorDamage;          // Damage rintangan [R]
     int targetScore;             // Target skor referensi level
     int coinReward;              // Hadiah koin saat menyelesaikan level
+    float idleGrace;             // Grace period sebelum Standby drain (detik)
+    float idleStandbyInterval;   // Interval drain tahap Standby (detik/mV)
+    float idleOverheatDelay;     // Tambahan waktu setelah grace sebelum Overheat
+    float idleOverheatInterval;  // Interval drain tahap Overheat (detik/mV)
 };
 
 // ============================================================================

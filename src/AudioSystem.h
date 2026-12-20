@@ -15,6 +15,7 @@ struct AudioSystem {
     Sound sfxHit;
     Sound sfxMenu;
     Sound sfxLevelUp;
+    Sound sfxTick;
     Music bgmMusic;
     bool audioReady;
     bool muted;
@@ -35,5 +36,6 @@ void playSfxCoin(const AudioSystem& audio);
 void playSfxHit(const AudioSystem& audio);
 void playSfxMenu(const AudioSystem& audio);
 void playSfxLevelUp(const AudioSystem& audio);
+void playSfxTick(const AudioSystem& audio);
 
 #endif

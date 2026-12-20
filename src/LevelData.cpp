@@ -488,16 +488,16 @@ void loadHighScores() {
 // ============================================================================
 LevelConfig getLevelConfig(int levelIndex) {
     static const LevelConfig configs[JUMLAH_LEVEL] = {
-        { 1,  "EASY",   120, 0.135f, 12, 100, 12 },
-        { 2,  "EASY",   120, 0.128f, 14, 220,  9 },
-        { 3,  "EASY",   120, 0.120f, 16, 350, 10 },
-        { 4, "MEDIUM", 120, 0.112f, 18, 500, 12 },
-        { 5, "MEDIUM", 120, 0.105f, 20, 680, 14 },
-        { 6, "MEDIUM", 120, 0.098f, 22, 880, 16 },
-        { 7, "MEDIUM", 120, 0.092f, 25, 1100, 18 },
-        { 8, "HARD",   120, 0.086f, 28, 1350, 20 },
-        { 9, "HARD",   120, 0.080f, 32, 1650, 23 },
-        { 10, "HARD",  120, 0.075f, 35, 2000, 26 }
+        { 1,  "EASY",   120, 0.135f, 12, 100, 12, 4.0f, 2.0f, 4.0f, 1.0f },
+        { 2,  "EASY",   120, 0.128f, 14, 220,  9, 4.0f, 2.0f, 4.0f, 1.0f },
+        { 3,  "EASY",   120, 0.120f, 16, 350, 10, 4.0f, 2.0f, 4.0f, 1.0f },
+        { 4, "MEDIUM", 120, 0.112f, 18, 500, 12, 3.0f, 1.5f, 3.0f, 0.75f },
+        { 5, "MEDIUM", 120, 0.105f, 20, 680, 14, 3.0f, 1.5f, 3.0f, 0.75f },
+        { 6, "MEDIUM", 120, 0.098f, 22, 880, 16, 3.0f, 1.5f, 3.0f, 0.75f },
+        { 7, "MEDIUM", 120, 0.092f, 25, 1100, 18, 3.0f, 1.5f, 3.0f, 0.75f },
+        { 8, "HARD",   120, 0.086f, 28, 1350, 20, 2.5f, 1.0f, 2.5f, 0.5f },
+        { 9, "HARD",   120, 0.080f, 32, 1650, 23, 2.5f, 1.0f, 2.5f, 0.5f },
+        { 10, "HARD",  120, 0.075f, 35, 2000, 26, 2.5f, 1.0f, 2.5f, 0.5f }
     };
     if (levelIndex < 0) levelIndex = 0;
     if (levelIndex >= JUMLAH_LEVEL) levelIndex = JUMLAH_LEVEL - 1;
@@ -629,6 +629,7 @@ void savePlayerData(const Player& player) {
         for (int i = 0; i < JUMLAH_SKIN; i++) {
             file << " " << (player.ownedSkins[i] ? 1 : 0);
         }
+        file << " " << (player.randomModeIdleDrain ? 1 : 0);
         file << "\n";
         file.close();
     }
@@ -636,6 +637,7 @@ void savePlayerData(const Player& player) {
 
 void loadPlayerData(Player& player) {
     player.coins = 0;
+    player.randomModeIdleDrain = false;
     player.ownedSkins[0] = true;
     for (int i = 1; i < JUMLAH_SKIN; i++) player.ownedSkins[i] = false;
 
@@ -655,6 +657,10 @@ void loadPlayerData(Player& player) {
             if (file >> owned) {
                 player.ownedSkins[i] = (owned != 0);
             }
+        }
+        int idleDrainPref = 0;
+        if (file >> idleDrainPref) {
+            player.randomModeIdleDrain = (idleDrainPref != 0);
         }
         if (player.activeSkinIndex < 0 || player.activeSkinIndex >= JUMLAH_SKIN || !player.ownedSkins[player.activeSkinIndex]) {
             player.activeSkinIndex = 0;

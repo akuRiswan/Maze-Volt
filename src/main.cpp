@@ -54,11 +54,34 @@ static void updateParticles(Particle particles[], int maxCount, float dt) {
     }
 }
 
+// [MATERI: Fungsi] Reset timer+akumulator idle drain tanpa mematikan idleActiveStarted
+static void resetIdleRuntime(Player& player) {
+    player.idleTimer = 0.0f;
+    player.idleDrainAcc = 0.0f;
+    player.isIdleDraining = false;
+    player.idleFloatTimer = 0.0f;
+}
+
+// [MATERI: Fungsi] Cek energi habis (dipakai blok gerak & idle drain)
+static bool checkEnergyDepleted(Player& player, AudioSystem& audio, Particle particles[], GameState& state, bool allowHighScore) {
+    if (player.energy > 0) return false;
+    player.energy = 0;
+    playSfxHit(audio);
+    float px = static_cast<float>(MAP_OFFSET_X + player.gridX * TILE_SIZE + TILE_SIZE / 2);
+    float py = static_cast<float>(MAP_OFFSET_Y + player.gridY * TILE_SIZE + TILE_SIZE / 2);
+    spawnParticles(particles, MAX_PARTICLES, px, py, RED, 16);
+    if (allowHighScore) sortAndInsertHighScore(player.score);
+    savePlayerData(player);
+    state = GameState::GAME_OVER;
+    return true;
+}
+
 // ============================================================================
 // [MATERI: Fungsi]
 // Menyiapkan posisi awal dan status pemain setiap kali level dimulai.
 // ============================================================================
 static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX, int startY, bool resetAll) {
+    (void)cfg;
     player.gridX = startX;
     player.gridY = startY;
     player.visualX = static_cast<float>(startX);
@@ -68,6 +91,15 @@ static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX
     player.godMode = false;
     player.godModeTimer = 0.0f;
     player.magnetTimer = 0.0f;
+    // [MATERI: Inisialisasi] Reset penuh state idle drain saat mulai/retry level
+    player.idleTimer = 0.0f;
+    player.idleDrainAcc = 0.0f;
+    player.isIdleDraining = false;
+    player.idleActiveStarted = false;
+    player.everDrainedThisLevel = false;
+    player.idleFloatTimer = 0.0f;
+    player.prevR = startY;
+    player.prevC = startX;
 
     if (resetAll) {
         player.score = 0;
@@ -85,13 +117,19 @@ static void initPlayerForLevel(Player& player, const GameConfig& cfg, int startX
 // serta timer power-up menggunakan operator aritmatika dan penugasan (+=, -=).
 // ============================================================================
 static void updatePlayerPhysics(Player& player, const GameConfig& cfg, float dt) {
+    (void)cfg;
     player.animTimer += dt;
     player.totalPlayTime += static_cast<double>(dt);
 
     // Interpolasi posisi visual menuju posisi grid
-    float lerpSpeed = 14.0f * dt;
+    float lerpSpeed = std::min(1.0f, 14.0f * dt);
     player.visualX += (static_cast<float>(player.gridX) - player.visualX) * lerpSpeed;
     player.visualY += (static_cast<float>(player.gridY) - player.visualY) * lerpSpeed;
+
+    if (player.idleFloatTimer > 0.0f) {
+        player.idleFloatTimer -= dt;
+        if (player.idleFloatTimer < 0.0f) player.idleFloatTimer = 0.0f;
+    }
 
     if (player.hitFlashTimer > 0.0f) {
         player.hitFlashTimer -= dt;
@@ -141,6 +179,7 @@ int main() {
 
     Player player = {};
     loadPlayerData(player);
+    player.skinName = skinNames[player.activeSkinIndex];
     // ← TAMBAH: virtual canvas untuk scaling
     RenderTexture2D virtualCanvas = LoadRenderTexture(SCREEN_WIDTH, SCREEN_HEIGHT);
 
@@ -149,6 +188,8 @@ int main() {
 
     int currentLevel = 0;
     bool isRandomMode = false;
+    bool& randomModeIdleDrain = player.randomModeIdleDrain;
+    auto isIdleDrainEnabled = [&]() { return !isRandomMode || randomModeIdleDrain; };
     float moveDelayTimer = 0.0f;
     float moveRepeatTimer = 0.0f;
     float storyTypeTimer = 0.0f;
@@ -214,6 +255,7 @@ int main() {
             if (IsKeyPressed(KEY_ONE) && player.stockBattery > 0) {
                 player.stockBattery--;
                 addEnergy(player, 35);
+                resetIdleRuntime(player);
                 savePlayerData(player);
                 playSfxCoin(audio);
                 statusMessage = "Battery Recharge dipakai! +35 mV!";
@@ -295,6 +337,8 @@ int main() {
                 moveRepeatTimer = 0.0f;
             }
 
+            bool playerMovedTile = false;
+            bool levelCompletedThisFrame = false;
             if (dx != 0 || dy != 0) {
                 {
                     int nx = player.gridX + dx;
@@ -309,8 +353,21 @@ int main() {
                             statusMessage = "Gerbang [G] terkunci! Cari Terminal [T] atau beli kunci di Store [S].";
                             playSfxHit(audio);
                         } else {
+                            bool backToPrev = player.idleActiveStarted && nx == player.prevC && ny == player.prevR;
+                            if (backToPrev) {
+                                player.idleTimer *= 0.5f;
+                            } else {
+                                player.idleTimer = 0.0f;
+                            }
+                            player.idleDrainAcc = 0.0f;
+                            player.isIdleDraining = false;
+                            player.idleActiveStarted = true;
+                            player.prevR = ny;
+                            player.prevC = nx;
+
                             player.gridX = nx;
                             player.gridY = ny;
+                            playerMovedTile = true;
                             player.steps++;
                             player.motorStepCounter++;
                             if (player.motorStepCounter >= player.tierMotor + 1) {
@@ -369,14 +426,18 @@ int main() {
                                 storeReturnState = GameState::PLAYING;
                                 state = GameState::STORE;
                             } else if (target == 'X') {
+                                levelCompletedThisFrame = true;
                                 int reward = isRandomMode ? 5 : lvlCfg.coinReward;
                                 player.coins += reward;
                                 player.score += 200 + player.energy;
+                                bool zeroStandby = isIdleDrainEnabled() && !player.everDrainedThisLevel;
+                                if (zeroStandby) player.score += 50;
                                 savePlayerData(player);
                                 playSfxLevelUp(audio);
-                                statusMessage = TextFormat("Level selesai! Hadiah +%d Koin!", reward);
+                                statusMessage = zeroStandby
+                                    ? TextFormat("Level selesai! Hadiah +%d Koin! Bonus Zero Standby +50 Skor!", reward)
+                                    : TextFormat("Level selesai! Hadiah +%d Koin!", reward);
                                 if (isRandomMode) {
-                                    sortAndInsertHighScore(player.score);
                                     state = GameState::ENDING;
                                 } else {
                                     chapterCleared[currentLevel] = true;
@@ -404,13 +465,52 @@ int main() {
                                 }
                             }
 
-                            if (state != GameState::ENDING && player.energy <= 0) {
-                                player.energy = 0;
-                                sortAndInsertHighScore(player.score);
-                                savePlayerData(player);
-                                state = GameState::GAME_OVER;
+                            if (!levelCompletedThisFrame && state == GameState::PLAYING) {
+                                checkEnergyDepleted(player, audio, particles, state, !isRandomMode);
                             }
                         }
+                    }
+                }
+            }
+
+            // [MATERI: Percabangan & Timer] Idle Energy Drain 2 tahap: Standby -> Overheat
+            if (isIdleDrainEnabled() && !playerMovedTile && state == GameState::PLAYING &&
+                player.idleActiveStarted && !player.godMode) {
+                float dtIdle = std::min(dt, 0.5f);
+                LevelConfig idleCfg = getLevelConfig(isRandomMode ? 3 : currentLevel);
+                float grace = idleCfg.idleGrace + 0.5f * player.tierMotor;
+                const int dr[4] = { -1, 1, 0, 0 };
+                const int dc[4] = { 0, 0, -1, 1 };
+                for (int k = 0; k < 4; k++) {
+                    int nr = player.gridY + dr[k], nc = player.gridX + dc[k];
+                    if (nr >= 0 && nr < BARIS && nc >= 0 && nc < KOLOM && petaAktif[nr][nc] == 'R') {
+                        grace -= 1.0f;
+                        break;
+                    }
+                }
+                if (grace < 0.25f) grace = 0.25f;
+                float overheatAt = grace + idleCfg.idleOverheatDelay;
+
+                player.idleTimer += dtIdle;
+                if (player.idleTimer < grace) {
+                    player.isIdleDraining = false;
+                    player.idleDrainAcc = 0.0f;
+                } else {
+                    player.isIdleDraining = true;
+                    float interval = (player.idleTimer >= overheatAt)
+                        ? idleCfg.idleOverheatInterval
+                        : idleCfg.idleStandbyInterval;
+                    player.idleDrainAcc += dtIdle;
+                    while (player.idleDrainAcc >= interval) {
+                        player.idleDrainAcc -= interval;
+                        player.energy--;
+                        player.everDrainedThisLevel = true;
+                        player.idleFloatTimer = 0.7f;
+                        playSfxTick(audio);
+                        if (player.energy <= 0) break;
+                    }
+                    if (player.energy <= 0) {
+                        checkEnergyDepleted(player, audio, particles, state, !isRandomMode);
                     }
                 }
             }
@@ -428,8 +528,9 @@ int main() {
             int action = 0;
             int newSkin = player.activeSkinIndex;
             bool toggleAudio = false;
-            drawMenuScreen(assets, player.activeSkinIndex, player.ownedSkins, player.coins, audio.muted, timeSec, action, newSkin, toggleAudio);
+            drawMenuScreen(assets, player.activeSkinIndex, player.ownedSkins, player.coins, audio.muted, randomModeIdleDrain, timeSec, action, newSkin, toggleAudio);
             if (IsKeyPressed(KEY_S)) action = 4;
+            if (IsKeyPressed(KEY_I)) action = 5;
 
             if (newSkin != player.activeSkinIndex) {
                 player.activeSkinIndex = newSkin;
@@ -468,11 +569,16 @@ int main() {
                 exitGame = true;
             } else if (action == 4) {
                 playSfxMenu(audio);
+                isRandomMode = false;
                 storeSearchQuery.clear();
                 isSearchFocused = false;
                 while (GetCharPressed() > 0) {}
                 storeReturnState = GameState::MENU;
                 state = GameState::STORE;
+            } else if (action == 5) {
+                playSfxMenu(audio);
+                randomModeIdleDrain = !randomModeIdleDrain;
+                savePlayerData(player);
             }
         } else if (state == GameState::STORY_INTRO || state == GameState::CHAPTER_TRANSITION || state == GameState::ENDING) {
             bool nextClicked = false;
@@ -486,21 +592,26 @@ int main() {
                 } else {
                     playSfxMenu(audio);
                     if (state == GameState::ENDING) {
+                        isRandomMode = false;
                         state = GameState::MENU;
                     } else {
+                        resetIdleRuntime(player);
                         state = GameState::PLAYING;
                     }
                 }
             }
         } else {
-            drawPcbBoard(theme, player, assets, timeSec);
-            drawParticles(particles, MAX_PARTICLES);
-            drawGameplayHud(player, currentLevel, isRandomMode, theme, statusMessage);
+            bool storeFromMenu = (state == GameState::STORE && storeReturnState == GameState::MENU);
+            if (!storeFromMenu) {
+                drawPcbBoard(theme, player, assets, timeSec);
+                drawParticles(particles, MAX_PARTICLES);
+                drawGameplayHud(player, currentLevel, isRandomMode, randomModeIdleDrain, theme, statusMessage);
+            }
 
             if (state == GameState::STORE) {
                 int buyChoice = -1;
                 bool closeStore = false;
-                drawStoreScreen(player, assets, storeReturnState == GameState::MENU, timeSec, storeSearchQuery, isSearchFocused, storeSortMode, buyChoice, closeStore);
+                bool storeEscUsed = drawStoreScreen(player, assets, storeReturnState == GameState::MENU, timeSec, storeSearchQuery, isSearchFocused, storeSortMode, buyChoice, closeStore);
 
                 if (storeReturnState != GameState::MENU && buyChoice == 0 && player.coins >= getStoreItemPrice(player, 0)) {
                     player.coins -= getStoreItemPrice(player, 0);
@@ -589,10 +700,15 @@ int main() {
                 if (buyChoice != -1) {
                     savePlayerData(player);
                 }
-                if (closeStore || (!escHandled && IsKeyPressed(KEY_ESCAPE))) {
+                if (closeStore || (!storeEscUsed && !escHandled && IsKeyPressed(KEY_ESCAPE))) {
                     playSfxMenu(audio);
                     savePlayerData(player);
                     state = storeReturnState;
+                    if (state == GameState::PLAYING) {
+                        resetIdleRuntime(player);
+                    } else if (state == GameState::MENU) {
+                        isRandomMode = false;
+                    }
                     escHandled = true;
                 }
             } else if (state == GameState::PAUSED) {
@@ -600,11 +716,13 @@ int main() {
                 drawPauseOverlay(resume, toMenu);
                 if (resume || (!escHandled && IsKeyPressed(KEY_ESCAPE))) {
                     playSfxMenu(audio);
+                    resetIdleRuntime(player);
                     state = GameState::PLAYING;
                     escHandled = true;
                 } else if (toMenu) {
                     playSfxMenu(audio);
                     savePlayerData(player);
+                    isRandomMode = false;
                     state = GameState::MENU;
                 }
             } else if (state == GameState::GAME_OVER) {
@@ -623,6 +741,7 @@ int main() {
                 } else if (toMenu) {
                     playSfxMenu(audio);
                     savePlayerData(player);
+                    isRandomMode = false;
                     state = GameState::MENU;
                 }
             }

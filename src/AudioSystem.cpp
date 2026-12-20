@@ -96,6 +96,7 @@ void initAudioSystem(AudioSystem& audio) {
     generateWavFileIfMissing("assets/audio/hit.wav", 240.0f, 85.0f, 0.22f, 0.45f, false);
     generateWavFileIfMissing("assets/audio/menu.wav", 520.0f, 620.0f, 0.08f, 0.28f, false);
     generateWavFileIfMissing("assets/audio/levelup.wav", 440.0f, 880.0f, 0.35f, 0.40f, false);
+    generateWavFileIfMissing("assets/audio/tick.wav", 180.0f, 120.0f, 0.05f, 0.12f, false);
     generateWavFileIfMissing("assets/audio/bgm.wav", 220.0f, 220.0f, 4.0f, 0.14f, true);
 
     InitAudioDevice();
@@ -105,6 +106,7 @@ void initAudioSystem(AudioSystem& audio) {
         audio.sfxHit = LoadSound("assets/audio/hit.wav");
         audio.sfxMenu = LoadSound("assets/audio/menu.wav");
         audio.sfxLevelUp = LoadSound("assets/audio/levelup.wav");
+        audio.sfxTick = LoadSound("assets/audio/tick.wav");
         audio.bgmMusic = LoadMusicStream("assets/audio/bgm.wav");
         audio.bgmMusic.looping = true;
         PlayMusicStream(audio.bgmMusic);
@@ -127,6 +129,7 @@ void unloadAudioSystem(AudioSystem& audio) {
     UnloadSound(audio.sfxHit);
     UnloadSound(audio.sfxMenu);
     UnloadSound(audio.sfxLevelUp);
+    UnloadSound(audio.sfxTick);
     UnloadMusicStream(audio.bgmMusic);
     CloseAudioDevice();
     audio.audioReady = false;
@@ -150,4 +153,8 @@ void playSfxMenu(const AudioSystem& audio) {
 
 void playSfxLevelUp(const AudioSystem& audio) {
     if (audio.audioReady && !audio.muted) PlaySound(audio.sfxLevelUp);
+}
+
+void playSfxTick(const AudioSystem& audio) {
+    if (audio.audioReady && !audio.muted) PlaySound(audio.sfxTick);
 }
